@@ -314,7 +314,8 @@ def test_uncaught_exception_marks_the_run_failed(tmp_path):
 
 
 def test_killed_run_is_left_running_without_a_heartbeat(tmp_path):
-    result = run_script(tmp_path, "import os, signal; logger.flush(); os.kill(os.getpid(), signal.SIGKILL)\n")
+    # os._exit skips every exit handler, as a kill does, and works on Windows too.
+    result = run_script(tmp_path, "import os; logger.flush(); os._exit(9)\n")
     assert result.returncode != 0
     final = json.load(open(tmp_path / "logs" / "g" / "e" / "status.json"))
     assert final["state"] == "running"  # the viewer and alag watch see the stale heartbeat
