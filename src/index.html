@@ -146,12 +146,46 @@ td.num { font-variant-numeric: tabular-nums; }
 .hyperhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; margin-bottom: 8px; }
 .hyperhead h2 { margin: 4px 0; }
 .hyper th:first-child, .hyper td:first-child { position: sticky; left: 0; background: var(--surface); }
-.hyper .key { display: inline-block; vertical-align: middle; margin-right: 8px; }
+td .key { display: inline-block; vertical-align: middle; margin-right: 8px; }
 .hyper td.num { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
 .sort { border: 0; background: none; padding: 0; cursor: pointer; font-weight: 400; color: var(--text-2); }
 .sort:hover { color: var(--text); }
 th.varies .sort { font-weight: 600; color: var(--text); }
+.live.stalled, .live.nan, .live.error { border-color: var(--s4); color: var(--text); }
+.live.killed, .live.failed { border-color: var(--s8); color: var(--text); font-weight: 600; }
+.rowcontrols { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 4px 0 10px; color: var(--text-2); font-size: 13px; }
+.rowcontrols h2 { margin: 0; }
+.rowcontrols select, .rowcontrols input[type=search] { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; }
+.rowcontrols button, .actionbtn { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--text-2); font-size: 12px; }
+.delta { display: block; font-size: 11px; color: var(--text-3); }
+.delta.better { color: var(--s3); }
+.delta.worse { color: var(--s8); }
+td.base { background: var(--panel); }
+.samples { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.caselist { border: 1px solid var(--line); border-radius: 8px; max-height: 72vh; overflow-y: auto; }
+.case { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; cursor: pointer; font-size: 12px; text-align: left; }
+.case[aria-selected="true"] { background: var(--panel); font-weight: 600; }
+.case .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case .marks { display: flex; gap: 3px; flex: none; }
+.mark { display: inline-flex; align-items: center; gap: 2px; font-size: 11px; color: var(--text-2); }
+.casemore { padding: 6px 8px; font-size: 12px; color: var(--text-3); }
+pre.text { margin: 4px 0 0; padding: 8px; background: var(--panel); border-radius: 6px; overflow-x: auto; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre; }
+pre.text .wrongline { display: inline-block; min-width: 100%; background: color-mix(in srgb, var(--s8) 16%, transparent); }
+pre.text mark { background: color-mix(in srgb, var(--s8) 32%, transparent); color: inherit; border-radius: 2px; }
+.samplecard, .runcard { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; margin: 10px 0; min-width: 0; }
+.samplecard h3, .runcard h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 0 0 4px; font-size: 13px; font-weight: 600; }
+.samplecard h3 .verdict, .runcard h3 .verdict { font-weight: 400; color: var(--text-2); font-size: 12px; }
+.textlabel { display: block; margin-top: 8px; font-size: 12px; color: var(--text-2); }
+.runcard ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-2); }
+.runcard pre.text { max-height: 220px; }
+td.details { white-space: normal; max-width: 460px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
+.kind { font-size: 11px; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+#diff { width: min(900px, calc(100vw - 32px)); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+#diff::backdrop { background: #0006; }
+#diff h2 { margin: 0 0 8px; color: var(--text); font-size: 14px; }
+#diff pre.text { max-height: 65vh; }
 @media (max-width: 760px) {
+  .samples { grid-template-columns: minmax(0, 1fr); }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 38vh minmax(0, 1fr); height: 100vh; }
   #panel, #main { height: auto; }
   #panel { border-right: 0; border-bottom: 1px solid var(--line); }
@@ -174,13 +208,17 @@ th.varies .sort { font-weight: 600; color: var(--text); }
       <div id="tabs" role="tablist">
         <button role="tab" data-tab="charts" aria-selected="true">Charts</button>
         <button role="tab" data-tab="images" aria-selected="false">Images</button>
-        <button role="tab" data-tab="table" aria-selected="false">Table</button>
+        <button role="tab" data-tab="samples" aria-selected="false">Samples</button>
+        <button role="tab" data-tab="events" aria-selected="false">Events</button>
+        <button role="tab" data-tab="table" aria-selected="false">Results</button>
         <button role="tab" data-tab="hyper" aria-selected="false">Hyperparameters</button>
+        <button role="tab" data-tab="run" aria-selected="false">Run</button>
         <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
       </div>
       <label class="control">Smoothing <input id="smooth" type="range" min="0" max="0.99" step="0.01" value="0"><span id="smoothval">0</span></label>
       <label class="control">X axis <select id="xaxis"><option value="step">Step</option><option value="time">Time</option></select></label>
       <label class="control"><input id="logy" type="checkbox"> Log Y</label>
+      <label class="control" title="Show events and checkpoints as markers on the charts"><input id="markers" type="checkbox" checked> Events</label>
       <label class="control" title="Merges selected experiments in a group whose config differs only by seed"><input id="aggregate" type="checkbox"> Mean ± std over seeds</label>
       <button id="reset" hidden>Reset zoom</button>
     </div>
@@ -190,6 +228,11 @@ th.varies .sort { font-weight: 600; color: var(--text); }
 </main>
 <div id="tip"></div>
 <datalist id="sections"></datalist>
+<dialog id="diff" aria-labelledby="difftitle">
+  <h2 id="difftitle">Uncommitted changes</h2>
+  <pre class="text" id="difftext"></pre>
+  <div id="latexactions"><button id="closediff" class="actionbtn">Close</button></div>
+</dialog>
 <dialog id="latex" aria-labelledby="latextitle">
   <h2 id="latextitle">LaTeX figure</h2>
   <p>Paste this into your document. The data is included, so there's no file to upload.</p>
@@ -206,6 +249,8 @@ const POLL_MS = 2000;
 const LIVE_SECONDS = 15;
 const SLOTS = 8;
 const EXPORT = window.ALAG_EXPORT ?? null;   // set in a file made by `alag --export`
+// Nothing can be changed in an export, or when `alag --host` serves beyond this computer.
+const READONLY = !!EXPORT || window.ALAG_READONLY === true;
 const DASHES = [[], [7, 4], [2, 3]];   // past 8 experiments, hues repeat with a new dash
 const $ = id => document.getElementById(id);
 const el = (tag, className, text) => {
@@ -230,13 +275,18 @@ const state = {
   collapsed: new Set(load("alag.collapsed", [])),
   tab: "charts", filter: "", smooth: 0, xaxis: "step", logy: false,
   zoom: null, imageStep: null, aggregate: false,
-  hyperDiffOnly: load("alag.hyperDiffOnly", false), hyperSort: null,
+  diffOnly: { hyper: load("alag.hyperDiffOnly", false), run: load("alag.runDiffOnly", false) },
+  sort: { hyper: null, run: null, results: null },
+  markers: true, baseline: null, resultsSystem: false,
+  sampleKind: null, sampleCase: null, sampleDiffers: false, sampleFilter: "", sampleSteps: {},
+  eventKinds: { event: true, text: true, checkpoint: true, session: true },
   version: 0,            // bumped whenever what the charts show changes
   meta: new Map(),       // experiment id -> {note, tags}
   flags: new Map(),      // group name -> [flag]
   layouts: new Map(),    // group name -> {sections: {metric: name}, pinned: [name]}
 };
 const experiments = new Map();   // id -> loaded data
+const signatures = {};           // tab -> what it last drew, so polling doesn't redraw for nothing
 const charts = new Map();        // metric -> {canvas, ...}
 const idOf = (g, e) => g + "/" + e;
 const parseJSON = (text, fallback) => {
@@ -245,12 +295,19 @@ const parseJSON = (text, fallback) => {
 // Answers the page's requests from the data inside an exported file.
 function exportFetch(url) {
   const { pathname, searchParams } = new URL(url, "http://alag");
-  const saved = EXPORT.experiments[idOf(searchParams.get("g"), searchParams.get("e"))];
-  const body = pathname === "/api/tree" ? JSON.stringify(EXPORT.tree)
-    : pathname === "/api/config" ? saved.config
-    : pathname === "/api/images" ? JSON.stringify(saved.images)
-    : searchParams.get("offset") === "0" ? saved.metrics : "";
-  return Promise.resolve(new Response(body));
+  const saved = EXPORT.experiments[idOf(searchParams.get("g"), searchParams.get("e"))] ?? {};
+  const first = searchParams.get("offset") === "0";
+  const f = searchParams.get("f");
+  let body = "";
+  if (pathname === "/api/tree") body = JSON.stringify(EXPORT.tree);
+  else if (pathname === "/api/config") body = saved.config ?? "";
+  else if (pathname === "/api/json") body = saved[f] ?? "";
+  else if (pathname === "/api/images") body = JSON.stringify(saved.images ?? []);
+  else if (pathname === "/api/metrics") body = first ? saved.metrics ?? "" : "";
+  else if (pathname === "/api/lines") body = first ? saved[f] ?? "" : "";
+  else if (pathname === "/file") body = saved.diffs?.[searchParams.get("p")] ?? "";
+  const missing = !body && (pathname === "/api/json" || pathname === "/file");
+  return Promise.resolve(new Response(body, { status: missing ? 404 : 200 }));
 }
 const request = EXPORT ? exportFetch : url => fetch(url);
 const post = (path, data) => fetch(path, {
@@ -262,7 +319,10 @@ const post = (path, data) => fetch(path, {
 function experiment(g, e) {
   const id = idOf(g, e);
   if (!experiments.has(id)) {
-    experiments.set(id, { id, g, e, offset: 0, series: new Map(), start: null, config: null, images: [], size: 0 });
+    experiments.set(id, {
+      id, g, e, offset: 0, series: new Map(), start: null, config: null, images: [], size: 0,
+      events: [], eventsOffset: 0, samples: [], samplesOffset: 0, run: null, runText: null,
+    });
   }
   return experiments.get(id);
 }
@@ -394,9 +454,10 @@ function renderTree() {
         check.onchange = () => { setSelected(id, check.checked); refresh(); };
         const label = el("span", "name", item.name);
         const meta = state.meta.get(id) ?? {};
-        label.title = meta.note ? item.name + "\n\n" + meta.note : item.name;
+        label.title = [item.name, item.state ? describeState(item.state) : "", meta.note ?? ""].filter(Boolean).join("\n\n");
         row.append(check, label);
-        if (!EXPORT && item.age < LIVE_SECONDS) row.append(el("span", "live", "live"));
+        const badge = stateBadge(item);
+        if (badge) row.append(badge);
         if (state.selected.has(id)) row.append(lineKey(state.selected.get(id)));
         if (meta.tags?.length) {
           const tags = el("span", "tags");
@@ -409,6 +470,30 @@ function renderTree() {
     tree.append(box);
   }
   tree.scrollTop = scroll;
+}
+
+const BADGES = { running: "live", stalled: "stalled", nan: "NaN", error: "log error", killed: "killed", failed: "failed" };
+function stateBadge(item) {
+  const s = item.state;
+  if (!s || !BADGES[s.name] || (EXPORT && s.name === "running")) return null;
+  const badge = el("span", "live " + s.name, BADGES[s.name]);
+  badge.title = describeState(s);
+  return badge;
+}
+function describeState(s) {
+  const parts = [s.detail || s.name];
+  if (s.step !== null && s.step !== undefined) parts.push("step " + fmtStep(s.step) + (s.total ? " of " + fmtStep(s.total) : ""));
+  if (s.eta) parts.push("ETA " + clock(s.eta));
+  return parts.join(" · ");
+}
+const treeItem = exp => state.tree.groups.find(g => g.name === exp.g)?.experiments.find(e => e.name === exp.e);
+// A clock time like "3:42 pm", with the day when it isn't today.
+function clock(seconds) {
+  const date = new Date(seconds * 1000), today = new Date();
+  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).toLowerCase();
+  if (date.toDateString() === today.toDateString()) return time;
+  const near = Math.abs(date - today) < 6 * 864e5;
+  return date.toLocaleDateString("en-US", near ? { weekday: "short" } : { month: "short", day: "numeric" }) + " " + time;
 }
 
 function renderLegend() {
@@ -469,8 +554,32 @@ async function fetchMetrics(exp) {
   }
   return changed;
 }
+// Reads new lines of samples.jsonl or events.jsonl, which the logger only appends to.
+async function fetchLines(exp, kind) {
+  const response = await request("/api/lines?" + query(exp) + "&f=" + kind + "&offset=" + exp[kind + "Offset"]);
+  if (!response.ok) return false;
+  const bytes = await response.arrayBuffer();
+  if (!bytes.byteLength) return false;
+  exp[kind + "Offset"] += bytes.byteLength;
+  for (const line of new TextDecoder().decode(bytes).split("\n")) {
+    const record = line ? parseJSON(line.replace(/\bNaN\b/g, "null"), null) : null;
+    if (record) exp[kind].push(record);
+  }
+  if (kind === "events") state.version++;   // markers on the charts
+  return true;
+}
 async function fetchExtras(exp) {
-  let changed = false;
+  let changed = await fetchLines(exp, "events");
+  if (state.tab === "samples") changed = await fetchLines(exp, "samples") || changed;
+  if (state.tab === "run") {
+    const response = await request("/api/json?" + query(exp) + "&f=run");
+    const text = response.ok ? await response.text() : "";
+    if (text !== exp.runText) {
+      exp.runText = text;
+      exp.run = parseJSON(text, null);
+      changed = true;
+    }
+  }
   if (exp.config === null) {
     const response = await request("/api/config?" + query(exp));
     exp.config = response.ok ? await response.json().catch(() => ({})) : {};
@@ -679,6 +788,7 @@ function readLayout(text) {
   return {
     sections: layout?.sections && typeof layout.sections === "object" ? layout.sections : {},
     pinned: Array.isArray(layout?.pinned) ? layout.pinned : [],
+    goals: layout?.goals && typeof layout.goals === "object" ? layout.goals : {},
   };
 }
 const shownLayouts = () => [...new Set(selectedExperiments().map(({ exp }) => exp.g))]
@@ -692,7 +802,7 @@ function sectionOf(metric) {
 // Applies to every group on screen, like flags, so a comparison stays arranged.
 async function changeLayout(change) {
   const changed = shownLayouts().map(([group, layout]) => {
-    const next = { sections: { ...layout.sections }, pinned: [...layout.pinned] };
+    const next = { ...layout, sections: { ...layout.sections }, pinned: [...layout.pinned] };
     change(next);
     state.layouts.set(group, next);
     return [group, next];
@@ -852,6 +962,13 @@ function buildScene(metric, list, flags, o) {
     }
   }
 
+  const markers = (o.markers ?? []).filter(m => m.x >= x0 && m.x <= x1).map(m => ({ ...m, px: px(m.x) }));
+  for (const m of markers) {
+    const at = Math.round(m.px) + 0.5;
+    line([[at, plot.t], [at, plot.b]], seriesColor(m.slot), 1, { dash: [2, 4], alpha: 0.4, clip: true });
+    prims.push({ k: "poly", pts: [[at - 4, plot.t], [at + 4, plot.t], [at, plot.t + 6]], color: seriesColor(m.slot), alpha: 1, clip: true });
+  }
+
   for (const flag of flags) {
     if (!usable(flag.value)) continue;
     const fy = y(flag.value), ink = theme["text-2"], dash = [4, 3];
@@ -875,7 +992,7 @@ function buildScene(metric, list, flags, o) {
   }
 
   return {
-    W, H, plot, prims, font, x0, x1, px, y,
+    W, H, plot, prims, font, x0, x1, px, y, markers,
     invertX: p => x0 + (p - plot.l) / (plot.r - plot.l) * (x1 - x0),
     invertY: p => {
       const t = t0 + (plot.b - p) / (plot.b - plot.t) * (t1 - t0);
@@ -933,12 +1050,14 @@ function drawChart(chart) {
     canvas.width = Math.round(W * ratio);
     canvas.height = Math.round(H * ratio);
   }
-  const key = [state.version, state.logy, state.zoom, W, H].join("/");
+  const key = [state.version, state.logy, state.zoom, state.markers, W, H].join("/");
   if (chart.key !== key) {
     chart.key = key;
     chart.list = seriesFor(chart.metric);
     const flags = flagsFor(chart.metric);
-    chart.scene = buildScene(chart.metric, chart.list, flags, { W, H, theme: screenTheme(), font: "system-ui, sans-serif", size: 11 });
+    chart.scene = buildScene(chart.metric, chart.list, flags, {
+      W, H, theme: screenTheme(), font: "system-ui, sans-serif", size: 11, markers: markersFor(chart.list),
+    });
     renderFlagList(chart, flags);
   }
   const ctx = canvas.getContext("2d");
@@ -974,6 +1093,22 @@ function drawChart(chart) {
     }
   }
 }
+// Events and checkpoints of the runs on a chart, at their step or time.
+const SESSION_EVENTS = new Set(["start", "resume", "attach", "finish", "fail"]);
+function markersFor(list) {
+  if (!state.markers) return [];
+  const out = [];
+  for (const s of list) {
+    if (s.members.length !== 1) continue;   // merged seeds have no single timeline
+    const exp = s.members[0];
+    for (const e of exp.events) {
+      if (e.kind === "text" || e.name === "start" || e.name === "finish") continue;
+      const x = state.xaxis === "time" ? e.time - (exp.start ?? e.time) : e.step;
+      out.push({ x, slot: s.slot, run: s.label, label: (e.kind === "checkpoint" ? "checkpoint " : "") + e.name });
+    }
+  }
+  return out;
+}
 function showTip(chart, event) {
   const tip = $("tip");
   const scene = chart.scene;
@@ -995,6 +1130,11 @@ function showTip(chart, event) {
     const row = el("div", "tiprow");
     const value = s.std ? fmt(s.ys[i]) + " ± " + fmt(s.std[i]) : fmt(s.ys[i]);
     row.append(lineKey(s.slot), el("strong", "", value), el("span", "label", s.label));
+    tip.append(row);
+  }
+  for (const m of scene.markers.filter(m => Math.abs(m.px - pointer) <= 5)) {
+    const row = el("div", "tiprow");
+    row.append(lineKey(m.slot), el("strong", "", "⚑ " + m.label), el("span", "label", m.run));
     tip.append(row);
   }
   tip.style.display = "block";
@@ -1024,7 +1164,7 @@ function renderFlagList(chart, flags) {
     remove.setAttribute("aria-label", "Remove flag " + flagText(flag));
     remove.onclick = () => removeFlag(flag);
     head.append(el("strong", "", "⚑ " + flagText(flag)));
-    if (!EXPORT) head.append(remove);
+    if (!READONLY) head.append(remove);
     row.append(head);
     for (const s of chart.list) {
       if (!flag.groups.has(s.group)) continue;
@@ -1125,7 +1265,7 @@ function makeChart(metric) {
     tools.append(button);
     return button;
   };
-  if (!EXPORT) {
+  if (!READONLY) {
     chart.pinTool = tool("Pin", () => togglePin(metric));
     tool("Section", chart.toggleSection);
     tool("Flag", () => { form.hidden = !form.hidden; });
@@ -1422,7 +1562,7 @@ function renderImages() {
     const step = steps[index];
 
     const heading = el("h2", "imagehead", name);
-    if (!EXPORT) {
+    if (!READONLY) {
       const pin = el("button", "tool", isPinned(name) ? "Unpin" : "Pin");
       pin.setAttribute("aria-label", (isPinned(name) ? "Unpin " : "Pin ") + name);
       pin.onclick = () => togglePin(name);
@@ -1496,28 +1636,169 @@ function makeTable(title, headers, rows) {
   wrap.append(table);
   content.append(wrap);
 }
+// Whether lower or higher is better: logger.goal(), else a guess from the name.
+const LOWER = new Set(["loss", "err", "error", "errors", "perplexity", "ppl", "wer", "cer", "mse", "mae", "rmse", "nll", "cost", "regret", "wrong", "fail", "failures", "latency", "time", "seconds"]);
+const HIGHER = new Set(["acc", "accuracy", "f1", "bleu", "rouge", "auc", "precision", "recall", "score", "reward", "return", "map", "iou", "dice", "em", "exact", "correct", "pass", "win", "success"]);
+function goalOf(metric) {
+  for (const [, layout] of shownLayouts()) if (layout.goals[metric] === "min" || layout.goals[metric] === "max") return layout.goals[metric];
+  const words = metric.split("/").pop().toLowerCase().split(/[^a-z0-9]+/);
+  if (words.some(w => LOWER.has(w))) return "min";
+  if (words.some(w => HIGHER.has(w) || w.startsWith("acc"))) return "max";
+  return null;
+}
+function resultSummary(item, metric) {
+  const s = seriesFor(metric).find(series => series.id === item.id);
+  if (!s) return null;
+  const ys = s.raw ?? s.ys, goal = goalOf(metric);
+  let latest = null, best = null;
+  for (let i = 0; i < ys.length; i++) {
+    if (!Number.isFinite(ys[i])) continue;
+    const point = { v: ys[i], step: s.steps[i], std: s.std ? s.std[i] : null };
+    latest = point;
+    if (goal && (!best || (goal === "min" ? point.v < best.v : point.v > best.v))) best = point;
+  }
+  return { latest, best };
+}
 function renderTable() {
   const content = $("content");
   const list = selectedExperiments();
-  const scroll = $("main").scrollTop;
-  content.replaceChildren();
   if (!list.length) {
-    content.append(el("div", "empty", "Select experiments on the left to compare them."));
+    signatures.table = null;
+    content.replaceChildren(el("div", "empty", "Select experiments on the left to compare them."));
     return;
   }
   const items = displayItems();
-  const metrics = [...new Set(list.flatMap(({ exp }) => [...exp.series.keys()]))].sort();
-  const latest = (item, metric) => {
-    const s = seriesFor(metric).find(series => series.id === item.id);
-    const ys = s ? s.raw ?? s.ys : [];
-    for (let i = ys.length - 1; i >= 0; i--) {
-      if (Number.isFinite(ys[i])) return s.std ? fmt(ys[i]) + " ± " + fmt(s.std[i]) : fmt(ys[i]);
-    }
-    return "–";
+  let metrics = [...new Set(list.flatMap(({ exp }) => [...exp.series.keys()]))].sort();
+  if (!state.resultsSystem) metrics = metrics.filter(m => !m.startsWith("system/"));
+  const configs = items.map(item => {
+    const flat = flatten(item.members[0].config ?? {}, "", {});
+    if (item.members.length > 1) for (const key of Object.keys(flat)) if (SEED_KEY.test(key)) delete flat[key];
+    return flat;
+  });
+  const keys = [...new Set(configs.flatMap(c => Object.keys(c)))].filter(Boolean).sort();
+  const settings = keys.filter(key => new Set(configs.map(c => c[key])).size > 1);
+  const columns = settings.map(key => ({ title: key, setting: key }));
+  for (const metric of metrics) {
+    const goal = goalOf(metric);
+    if (goal) columns.push({ title: metric + " · best", metric, part: "best", goal });
+    columns.push({ title: metric + (goal ? " · latest" : ""), metric, part: "latest", goal });
+  }
+  const rows = items.map((item, i) => {
+    const cells = columns.map(column => {
+      if (column.setting) return { text: configs[i][column.setting] ?? "–", sort: configs[i][column.setting] ?? "" };
+      const point = resultSummary(item, column.metric)?.[column.part];
+      if (!point) return { text: "–", sort: null };
+      const text = fmt(point.v) + (point.std !== null ? " ± " + fmt(point.std) : "");
+      return { text, value: point.v, step: point.step, sort: point.v };
+    });
+    return { item, cells };
+  });
+  const baseIndex = rows.findIndex(row => row.item.id === state.baseline);
+  const sort = state.sort.results;
+  if (sort && sort.col < columns.length) {
+    rows.sort((a, b) => {
+      const x = a.cells[sort.col].sort, y = b.cells[sort.col].sort;
+      if (x === null || x === "" || y === null || y === "") return (x === null || x === "") - (y === null || y === "");
+      return sort.dir * (typeof x === "number" && typeof y === "number" ? x - y : compareCells(String(x), String(y)));
+    });
+  }
+  const base = baseIndex >= 0 ? rows.find(row => row.item.id === state.baseline) : null;
+
+  const signature = JSON.stringify([rows.map(r => [r.item.id, r.item.label, r.cells.map(c => c.text)]), columns.map(c => c.title), state.baseline, sort, state.resultsSystem]);
+  if (signature === signatures.table) return;
+  signatures.table = signature;
+  const focused = document.activeElement?.dataset?.focus;
+  const scrollX = content.querySelector(".tablewrap")?.scrollLeft ?? 0;
+  content.replaceChildren();
+
+  const head = el("div", "rowcontrols");
+  head.append(el("h2", "", "Results"));
+  const baseLabel = el("label", "control", "Baseline ");
+  const select = el("select");
+  select.dataset.focus = "baseline";
+  select.append(new Option("none", ""));
+  for (const item of items) select.append(new Option(item.label, item.id));
+  select.value = base ? state.baseline : "";
+  select.onchange = () => { state.baseline = select.value || null; renderTable(); };
+  baseLabel.append(select);
+  const system = el("label", "control");
+  const box = el("input");
+  box.type = "checkbox";
+  box.checked = state.resultsSystem;
+  box.dataset.focus = "system";
+  box.onchange = () => { state.resultsSystem = box.checked; renderTable(); };
+  system.append(box, document.createTextNode("System metrics"));
+  const status = el("span", "", "");
+  status.setAttribute("role", "status");
+  const copy = (label, make) => {
+    const button = el("button", "", label);
+    button.onclick = async () => {
+      try { await navigator.clipboard.writeText(make()); status.textContent = "Copied"; }
+      catch { status.textContent = "Couldn't copy"; }
+    };
+    return button;
   };
-  if (metrics.length) makeTable("Latest values", items.map(item => item.label), metrics.map(name => ({ name, cells: items.map(item => latest(item, name)) })));
-  else content.append(el("div", "empty", "No scalars logged yet."));
-  $("main").scrollTop = scroll;
+  const header = ["Run", ...columns.map(c => c.title)];
+  const body = rows.map(r => [r.item.label, ...r.cells.map(c => c.text)]);
+  head.append(baseLabel, system,
+    copy("Copy Markdown", () => [header, header.map(() => "---"), ...body].map(r => "| " + r.map(c => String(c).replace(/\|/g, "\\|")).join(" | ") + " |").join("\n") + "\n"),
+    copy("Copy LaTeX", () => {
+      const esc = text => latexEscape(text).replace(/±/g, "$\\pm$");
+      return ["\\begin{tabular}{l" + "r".repeat(columns.length) + "}", "\\toprule", header.map(esc).join(" & ") + " \\\\", "\\midrule",
+        ...body.map(r => r.map(esc).join(" & ") + " \\\\"), "\\bottomrule", "\\end{tabular}", ""].join("\n");
+    }),
+    status);
+  content.append(head);
+  if (!columns.length) {
+    content.append(el("div", "empty", "No scalars logged yet."));
+    return;
+  }
+
+  const table = el("table", "hyper");
+  const titles = el("tr");
+  titles.append(el("th", "", "Run"));
+  columns.forEach((column, col) => {
+    const th = el("th", column.setting ? "varies" : "");
+    th.scope = "col";
+    const sorted = sort?.col === col;
+    if (sorted) th.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending");
+    const button = el("button", "sort", column.title + (column.goal ? (column.goal === "min" ? " ↓" : " ↑") : "") + (sorted ? (sort.dir > 0 ? " ▲" : " ▼") : ""));
+    button.title = column.goal ? (column.goal === "min" ? "Lower is better" : "Higher is better") : "";
+    button.dataset.focus = "rsort:" + col;
+    button.onclick = () => { state.sort.results = { col, dir: sorted ? -sort.dir : 1 }; renderTable(); };
+    th.append(button);
+    titles.append(th);
+  });
+  const thead = el("thead");
+  thead.append(titles);
+  const tbody = el("tbody");
+  for (const row of rows) {
+    const tr = el("tr");
+    const name = el("td");
+    name.append(lineKey(row.item.slot), document.createTextNode(row.item.label + (row === base ? " (baseline)" : "")));
+    tr.append(name);
+    row.cells.forEach((cell, col) => {
+      const td = el("td", "num" + (row === base ? " base" : ""), cell.text);
+      if (cell.step !== undefined) td.title = "step " + fmtStep(cell.step);
+      const column = columns[col];
+      const reference = base?.cells[col];
+      if (base && row !== base && column.metric && cell.value !== undefined && reference?.value !== undefined) {
+        const delta = cell.value - reference.value;
+        const better = column.goal && delta !== 0 ? (column.goal === "min") === (delta < 0) : null;
+        const mark = el("span", "delta" + (better === null ? "" : better ? " better" : " worse"), (delta > 0 ? "+" : "") + fmt(delta));
+        mark.title = better === null ? "difference from the baseline" : better ? "better than the baseline" : "worse than the baseline";
+        td.append(mark);
+      }
+      tr.append(td);
+    });
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  const wrap = el("div", "tablewrap");
+  wrap.append(table);
+  content.append(wrap);
+  wrap.scrollLeft = scrollX;
+  if (focused) content.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
 /* ---------- hyperparameters ---------- */
@@ -1526,16 +1807,15 @@ function compareCells(a, b) {
   if (a !== "" && b !== "" && !Number.isNaN(x) && !Number.isNaN(y)) return x - y;
   return a.localeCompare(b, undefined, { numeric: true });
 }
-function renderHyper() {
+// A row per run and a column per setting, with settings that differ first.
+function renderCompare(kind, title, rows, emptyText, after) {
   const content = $("content");
-  const list = selectedExperiments();
-  const rows = list.map(({ exp, slot }) => ({ exp, slot, config: flatten(exp.config ?? {}, "", {}) }));
   const keys = [...new Set(rows.flatMap(row => Object.keys(row.config)))].filter(Boolean).sort();
   const varies = new Set(keys.filter(key => new Set(rows.map(row => row.config[key])).size > 1));
   const columns = keys.filter(key => varies.has(key));
-  if (!state.hyperDiffOnly) columns.push(...keys.filter(key => !varies.has(key)));
+  if (!state.diffOnly[kind]) columns.push(...keys.filter(key => !varies.has(key)));
 
-  const sort = state.hyperSort;
+  const sort = state.sort[kind];
   if (sort && columns.includes(sort.key)) {
     rows.sort((a, b) => {
       const x = a.config[sort.key], y = b.config[sort.key];
@@ -1545,79 +1825,424 @@ function renderHyper() {
   }
 
   // Polling redraws often during training, and rebuilding would lose the scroll position.
-  const signature = JSON.stringify([rows.map(row => [row.exp.id, row.slot, row.config]), columns, sort, state.hyperDiffOnly]);
-  if (signature === renderHyper.signature) return;
-  renderHyper.signature = signature;
+  const signature = JSON.stringify([rows.map(row => [row.exp.id, row.slot, row.config]), columns, sort, state.diffOnly[kind], after?.signature]);
+  if (signature === signatures[kind]) return;
+  signatures[kind] = signature;
 
   const focused = document.activeElement?.dataset?.focus;
   const scrollX = content.querySelector(".tablewrap")?.scrollLeft ?? 0;
   content.replaceChildren();
-  if (!list.length) {
+  if (!selectedExperiments().length) {
     content.append(el("div", "empty", "Select experiments on the left to compare them."));
     return;
   }
   if (!keys.length) {
-    content.append(el("div", "empty", "No hyperparameters logged yet. Pass config={...} to ALAG."));
+    content.append(el("div", "empty", emptyText));
     return;
   }
 
   const head = el("div", "hyperhead");
-  head.append(el("h2", "", "Hyperparameters"));
+  head.append(el("h2", "", title));
   const filter = el("label", "control");
   const only = el("input");
   only.type = "checkbox";
-  only.checked = state.hyperDiffOnly;
+  only.checked = state.diffOnly[kind];
   only.dataset.focus = "only";
   only.onchange = () => {
-    state.hyperDiffOnly = only.checked;
-    save("alag.hyperDiffOnly", only.checked);
-    renderHyper();
+    state.diffOnly[kind] = only.checked;
+    save("alag." + kind + "DiffOnly", only.checked);
+    render();
   };
-  filter.append(only, document.createTextNode("Only settings that differ"));
+  filter.append(only, document.createTextNode("Only what differs"));
   head.append(filter);
   content.append(head);
   if (!columns.length) {
-    content.append(el("div", "empty", "Every setting is the same in the selected experiments."));
+    content.append(el("div", "empty", "Everything is the same in the selected experiments."));
+  } else {
+    const table = el("table", "hyper");
+    const titles = el("tr");
+    titles.append(el("th", "", "Experiment"));
+    for (const key of columns) {
+      const th = el("th", varies.has(key) ? "varies" : "");
+      th.scope = "col";
+      const sorted = sort?.key === key;
+      if (sorted) th.setAttribute("aria-sort", sort.direction > 0 ? "ascending" : "descending");
+      const button = el("button", "sort", key + (sorted ? (sort.direction > 0 ? " ↑" : " ↓") : ""));
+      button.dataset.focus = "sort:" + key;
+      button.onclick = () => {
+        state.sort[kind] = { key, direction: sorted ? -sort.direction : 1 };
+        render();
+      };
+      th.append(button);
+      titles.append(th);
+    }
+    const thead = el("thead");
+    thead.append(titles);
+    const body = el("tbody");
+    for (const { exp, slot, config } of rows) {
+      const tr = el("tr");
+      const name = el("td");
+      name.append(lineKey(slot), document.createTextNode(labelOf(exp)));
+      tr.append(name);
+      for (const key of columns) {
+        const cell = el("td", "num", config[key] ?? "–");
+        if (config[key] !== undefined) cell.title = config[key];
+        tr.append(cell);
+      }
+      body.append(tr);
+    }
+    table.append(thead, body);
+    const wrap = el("div", "tablewrap");
+    wrap.append(table);
+    content.append(wrap);
+    wrap.scrollLeft = scrollX;
+  }
+  after?.draw(content);
+  if (focused) content.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+function renderHyper() {
+  const rows = selectedExperiments().map(({ exp, slot }) => ({ exp, slot, config: flatten(exp.config ?? {}, "", {}) }));
+  renderCompare("hyper", "Hyperparameters", rows, "No hyperparameters logged yet. Pass config={...} to ALAG.");
+}
+
+/* ---------- run records ---------- */
+const shellWord = word => /^[\w@%+=:,./-]+$/.test(word) ? word : JSON.stringify(word);
+function runFields(exp) {
+  const sessions = exp.run?.sessions ?? [];
+  const last = sessions[sessions.length - 1];
+  if (!last) return {};
+  const fields = {
+    command: (last.command ?? []).map(shellWord).join(" "),
+    cwd: last.cwd, host: last.host, os: last.os, python: last.python,
+    "git commit": last.git ? last.git.commit.slice(0, 12) + (last.git.dirty ? " + changes" : "") : undefined,
+    "git branch": last.git?.branch,
+    gpus: last.gpus?.join("; "),
+    cuda_visible_devices: last.cuda_visible_devices,
+    sessions: String(sessions.length),
+  };
+  for (const [name, version] of Object.entries(last.packages ?? {})) fields[name] = version;
+  for (const key of Object.keys(fields)) if (fields[key] === undefined || fields[key] === "") delete fields[key];
+  return fields;
+}
+async function showDiff(exp, name) {
+  const response = await request("/file?" + query(exp) + "&p=" + encodeURIComponent(name));
+  $("difftitle").textContent = "Uncommitted changes in " + exp.id + " (" + name + ")";
+  $("difftext").textContent = response.ok ? await response.text() : "Couldn't read " + name + ".";
+  $("diff").showModal();
+}
+function renderRun() {
+  const list = selectedExperiments();
+  const rows = list.map(({ exp, slot }) => ({ exp, slot, config: runFields(exp) }));
+  const states = list.map(({ exp }) => treeItem(exp)?.state ?? null);
+  renderCompare("run", "How each run was made", rows,
+    "No run records yet. ALAG 0.2.0 and later record them when a run starts.", {
+      signature: JSON.stringify([states, list.map(({ exp }) => exp.runText)]),
+      draw(content) {
+        list.forEach(({ exp, slot }, i) => {
+          const card = el("section", "runcard");
+          const title = el("h3");
+          title.append(lineKey(slot), document.createTextNode(exp.id));
+          if (states[i]) title.append(el("span", "verdict", describeState(states[i])));
+          card.append(title);
+          const items = el("ul");
+          (exp.run?.sessions ?? []).forEach((session, n) => {
+            const li = el("li");
+            const when = clock(session.started) + (session.ended ? " → " + clock(session.ended) + " (" + fmtTime(session.ended - session.started) + ")" : "");
+            const isLast = n === exp.run.sessions.length - 1;
+            const outcome = session.outcome ?? (isLast && states[i]?.alive ? "running" : "stopped without closing (killed?)");
+            li.append(document.createTextNode(`${session.kind ?? "session"} ${n + 1} · ${when} · ${outcome} · ${session.host ?? ""}`));
+            if (session.git?.diff) {
+              const button = el("button", "link", "Uncommitted changes");
+              button.onclick = () => showDiff(exp, session.git.diff);
+              li.append(" ", button);
+            }
+            if (session.config) li.append(el("pre", "text", JSON.stringify(session.config, null, 2)));
+            if (session.error) li.append(el("pre", "text", session.error));
+            items.append(li);
+          });
+          if (items.children.length) card.append(items);
+          content.append(card);
+        });
+      },
+    });
+}
+
+/* ---------- samples ---------- */
+function firstWrongLine(sample) {
+  let first = Infinity;
+  for (const mark of sample.wrong ?? []) {
+    if (mark.line) first = Math.min(first, mark.line);
+    if (mark.span) first = Math.min(first, sample.output.slice(0, mark.span[0]).split("\n").length);
+  }
+  return first === Infinity ? null : first;
+}
+const verdictOf = sample => sample.wrong?.length ? "wrong" : sample.expected !== null && sample.expected !== undefined ? "right" : "unmarked";
+const VERDICT_MARK = { right: "✓", wrong: "✗", unmarked: "·" };
+function markedText(text, marks) {
+  const pre = el("pre", "text");
+  const lines = text.split("\n");
+  const wrongLines = new Set(marks.filter(m => m.line).map(m => m.line));
+  const spans = marks.filter(m => m.span).map(m => m.span);
+  let offset = 0;
+  lines.forEach((line, i) => {
+    const holder = wrongLines.has(i + 1) ? el("span", "wrongline") : document.createDocumentFragment();
+    let at = 0;
+    const cuts = spans.map(([a, b]) => [Math.max(a - offset, 0), Math.min(b - offset, line.length)])
+      .filter(([a, b]) => b > a).sort((p, q) => p[0] - q[0]);
+    for (const [a, b] of cuts) {
+      if (a > at) holder.append(line.slice(at, a));
+      if (b > Math.max(a, at)) holder.append(el("mark", "", line.slice(Math.max(a, at), b)));
+      at = Math.max(at, b);
+    }
+    holder.append(line.slice(at));
+    pre.append(holder);
+    if (i < lines.length - 1) pre.append("\n");
+    offset += line.length + 1;
+  });
+  if ([...wrongLines].some(n => n > lines.length)) {
+    pre.append("\n");
+    pre.append(el("span", "wrongline", "(output ends here; more lines were expected)"));
+  }
+  return pre;
+}
+function renderSamples() {
+  const content = $("content");
+  const list = selectedExperiments();
+  const kinds = [...new Set(list.flatMap(({ exp }) => exp.samples.map(s => s.kind)))].sort();
+  if (!kinds.includes(state.sampleKind)) state.sampleKind = kinds[0] ?? null;
+  const kind = state.sampleKind;
+  // case -> run id -> samples of that case, by step
+  const cases = new Map();
+  for (const { exp } of list) for (const sample of exp.samples) {
+    if (sample.kind !== kind) continue;
+    if (!cases.has(sample.case)) cases.set(sample.case, new Map());
+    const byRun = cases.get(sample.case);
+    if (!byRun.has(exp.id)) byRun.set(exp.id, []);
+    byRun.get(exp.id).push(sample);
+  }
+  const latest = byRun => new Map([...byRun].map(([id, samples]) => [id, samples.reduce((a, b) => (b.step >= a.step ? b : a))]));
+  const needle = state.sampleFilter.toLowerCase();
+  let names = [...cases.keys()].filter(name => {
+    if (needle && !name.toLowerCase().includes(needle)) return false;
+    if (!state.sampleDiffers) return true;
+    const shown = [...latest(cases.get(name)).values()];
+    return new Set(shown.map(s => s.output)).size > 1 || new Set(shown.map(verdictOf)).size > 1;
+  });
+  if (!names.includes(state.sampleCase)) state.sampleCase = names[0] ?? null;
+
+  const signature = JSON.stringify([list.map(({ exp, slot }) => [exp.id, slot, exp.samples.length]), kind, state.sampleCase, state.sampleDiffers, state.sampleFilter, state.sampleSteps]);
+  if (signature === signatures.samples) return;
+  signatures.samples = signature;
+  const focused = document.activeElement?.dataset?.focus;
+  const listScroll = content.querySelector(".caselist")?.scrollTop ?? 0;
+  content.replaceChildren();
+  if (!list.length) {
+    content.append(el("div", "empty", "Select experiments on the left to compare their samples."));
+    return;
+  }
+  if (!kinds.length) {
+    content.append(el("div", "empty", "No text samples logged yet. Use logger.log_sample(kind, input, output, expected=...)."));
     return;
   }
 
-  const table = el("table", "hyper");
-  const titles = el("tr");
-  titles.append(el("th", "", "Experiment"));
-  for (const key of columns) {
-    const th = el("th", varies.has(key) ? "varies" : "");
-    th.scope = "col";
-    const sorted = sort?.key === key;
-    if (sorted) th.setAttribute("aria-sort", sort.direction > 0 ? "ascending" : "descending");
-    const button = el("button", "sort", key + (sorted ? (sort.direction > 0 ? " ↑" : " ↓") : ""));
-    button.dataset.focus = "sort:" + key;
-    button.onclick = () => {
-      state.hyperSort = { key, direction: sorted ? -sort.direction : 1 };
-      renderHyper();
-    };
-    th.append(button);
-    titles.append(th);
+  const head = el("div", "rowcontrols");
+  head.append(el("h2", "", "Samples"));
+  const kindLabel = el("label", "control", "Kind ");
+  const kindSelect = el("select");
+  kindSelect.dataset.focus = "kind";
+  for (const k of kinds) kindSelect.append(new Option(k, k));
+  kindSelect.value = kind;
+  kindSelect.onchange = () => { state.sampleKind = kindSelect.value; state.sampleCase = null; renderSamples(); };
+  kindLabel.append(kindSelect);
+  const search = el("input");
+  search.type = "search";
+  search.placeholder = "Filter cases";
+  search.value = state.sampleFilter;
+  search.dataset.focus = "search";
+  search.setAttribute("aria-label", "Filter cases");
+  search.oninput = () => { state.sampleFilter = search.value; renderSamples(); };
+  const differs = el("label", "control");
+  const box = el("input");
+  box.type = "checkbox";
+  box.checked = state.sampleDiffers;
+  box.dataset.focus = "differs";
+  box.onchange = () => { state.sampleDiffers = box.checked; renderSamples(); };
+  differs.append(box, document.createTextNode("Only cases where runs differ"));
+  head.append(kindLabel, search, differs);
+  content.append(head);
+
+  // Where each run first goes wrong, over the latest sample of every case.
+  const buckets = ["right", 1, 2, 3, 4, 5, "6+", "unmarked"];
+  const counts = list.map(() => Object.fromEntries(buckets.map(b => [b, 0])));
+  for (const byRun of cases.values()) {
+    const shown = latest(byRun);
+    list.forEach(({ exp }, i) => {
+      const sample = shown.get(exp.id);
+      if (!sample) return;
+      const verdict = verdictOf(sample), line = firstWrongLine(sample);
+      const bucket = verdict !== "wrong" ? verdict : line === null ? "unmarked" : line >= 6 ? "6+" : line;
+      counts[i][bucket]++;
+    });
   }
+  const summary = el("table");
+  const top = el("tr");
+  top.append(el("th", "", "First wrong line"), ...buckets.map(b => el("th", "", b === "right" ? "Right" : b === "unmarked" ? "Unmarked" : "Line " + b)));
   const thead = el("thead");
-  thead.append(titles);
-  const body = el("tbody");
-  for (const { exp, slot, config } of rows) {
+  thead.append(top);
+  const tbody = el("tbody");
+  list.forEach(({ exp, slot }, i) => {
     const tr = el("tr");
     const name = el("td");
     name.append(lineKey(slot), document.createTextNode(labelOf(exp)));
-    tr.append(name);
-    for (const key of columns) {
-      const cell = el("td", "num", config[key] ?? "–");
-      if (config[key] !== undefined) cell.title = config[key];
-      tr.append(cell);
+    tr.append(name, ...buckets.map(b => el("td", "num", counts[i][b] ? String(counts[i][b]) : "–")));
+    tbody.append(tr);
+  });
+  summary.append(thead, tbody);
+  const wrap = el("div", "tablewrap");
+  wrap.append(summary);
+  content.append(wrap);
+
+  const layout = el("div", "samples");
+  layout.style.marginTop = "14px";
+  const caseList = el("div", "caselist");
+  caseList.setAttribute("role", "listbox");
+  caseList.setAttribute("aria-label", "Cases");
+  const LIMIT = 500;
+  for (const name of names.slice(0, LIMIT)) {
+    const shown = latest(cases.get(name));
+    const button = el("button", "case");
+    button.setAttribute("role", "option");
+    button.setAttribute("aria-selected", name === state.sampleCase);
+    button.title = name;
+    const marks = el("span", "marks");
+    for (const { exp, slot } of list) {
+      const sample = shown.get(exp.id);
+      if (!sample) continue;
+      const mark = el("span", "mark");
+      mark.append(lineKey(slot), VERDICT_MARK[verdictOf(sample)]);
+      marks.append(mark);
     }
-    body.append(tr);
+    button.append(el("span", "name", name.split("\n")[0] || "(empty)"), marks);
+    button.onclick = () => { state.sampleCase = name; renderSamples(); };
+    caseList.append(button);
   }
-  table.append(thead, body);
+  if (names.length > LIMIT) caseList.append(el("div", "casemore", `Showing ${LIMIT} of ${names.length} cases. Filter to find the rest.`));
+  if (!names.length) caseList.append(el("div", "casemore", "No cases match."));
+
+  const detail = el("div");
+  const byRun = cases.get(state.sampleCase);
+  if (byRun) {
+    const picked = new Map();
+    for (const { exp } of list) {
+      const samples = byRun.get(exp.id);
+      if (!samples) continue;
+      const wanted = state.sampleSteps[exp.id + "\n" + state.sampleCase];
+      picked.set(exp.id, samples.find(s => s.step === wanted) ?? samples.reduce((a, b) => (b.step >= a.step ? b : a)));
+    }
+    const all = [...picked.values()];
+    const sameInput = new Set(all.map(s => s.input)).size === 1;
+    const sameExpected = new Set(all.map(s => s.expected ?? "")).size === 1;
+    if (sameInput) {
+      detail.append(el("span", "textlabel", "Input"), el("pre", "text", all[0].input));
+    }
+    if (sameExpected && all[0].expected !== null && all[0].expected !== undefined) {
+      detail.append(el("span", "textlabel", "Expected"), el("pre", "text", all[0].expected));
+    }
+    // Runs that wrote exactly the same thing share a card, so the ones that differ stand out.
+    const groups = new Map();
+    for (const { exp, slot } of list) {
+      const sample = picked.get(exp.id);
+      if (!sample) continue;
+      const key = JSON.stringify([sample.output, sample.wrong, sameInput || sample.input, sameExpected || sample.expected]);
+      if (!groups.has(key)) groups.set(key, { sample, runs: [] });
+      groups.get(key).runs.push({ exp, slot, sample });
+    }
+    for (const { sample, runs } of groups.values()) {
+      const card = el("section", "samplecard");
+      const title = el("h3");
+      for (const { exp, slot, sample: own } of runs) {
+        title.append(lineKey(slot), document.createTextNode(labelOf(exp)));
+        const steps = byRun.get(exp.id).map(s => s.step);
+        if (steps.length > 1) {
+          const choose = el("select");
+          choose.setAttribute("aria-label", "Step for " + labelOf(exp));
+          for (const step of steps) choose.append(new Option("step " + fmtStep(step), step));
+          choose.value = own.step;
+          choose.onchange = () => { state.sampleSteps[exp.id + "\n" + state.sampleCase] = +choose.value; signatures.samples = null; renderSamples(); };
+          title.append(choose);
+        } else title.append(el("span", "verdict", "step " + fmtStep(own.step)));
+      }
+      const verdict = verdictOf(sample), line = firstWrongLine(sample);
+      title.append(el("span", "verdict", VERDICT_MARK[verdict] + " " + (verdict === "wrong" ? (line ? "first wrong line " + line : "wrong") : verdict)
+        + (runs.length > 1 ? " · same output in " + runs.length + " runs" : "")));
+      card.append(title);
+      if (!sameInput) card.append(el("span", "textlabel", "Input"), el("pre", "text", sample.input));
+      card.append(el("span", "textlabel", "Output"), markedText(sample.output, sample.wrong ?? []));
+      if (!sameExpected && sample.expected !== null && sample.expected !== undefined) card.append(el("span", "textlabel", "Expected"), el("pre", "text", sample.expected));
+      detail.append(card);
+    }
+  }
+  layout.append(caseList, detail);
+  content.append(layout);
+  caseList.scrollTop = listScroll;
+  if (focused) content.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
+}
+
+/* ---------- events ---------- */
+const eventGroup = e => e.kind === "event" && SESSION_EVENTS.has(e.name) ? "session" : e.kind;
+function renderEvents() {
+  const content = $("content");
+  const list = selectedExperiments();
+  const rows = [];
+  for (const { exp, slot } of list) for (const e of exp.events) if (state.eventKinds[eventGroup(e)]) rows.push({ exp, slot, e });
+  rows.sort((a, b) => b.e.time - a.e.time);   // newest first
+
+  const signature = JSON.stringify([list.map(({ exp, slot }) => [exp.id, slot, exp.events.length]), state.eventKinds]);
+  if (signature === signatures.events) return;
+  signatures.events = signature;
+  const focused = document.activeElement?.dataset?.focus;
+  content.replaceChildren();
+  if (!list.length) {
+    content.append(el("div", "empty", "Select experiments on the left to see their events."));
+    return;
+  }
+  const head = el("div", "rowcontrols");
+  head.append(el("h2", "", "Events"));
+  for (const [kind, label] of [["event", "Events"], ["text", "Text"], ["checkpoint", "Checkpoints"], ["session", "Start and finish"]]) {
+    const option = el("label", "control");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = state.eventKinds[kind];
+    box.dataset.focus = "kind:" + kind;
+    box.onchange = () => { state.eventKinds[kind] = box.checked; renderEvents(); };
+    option.append(box, document.createTextNode(label));
+    head.append(option);
+  }
+  content.append(head);
+  if (!rows.length) {
+    content.append(el("div", "empty", "No events yet. Use logger.event(name), logger.text(message) or logger.checkpoint(path)."));
+    return;
+  }
+  const table = el("table", "events");
+  const top = el("tr");
+  for (const title of ["Time", "Run", "Step", "Kind", "What", "Details"]) top.append(el("th", "", title));
+  const thead = el("thead");
+  thead.append(top);
+  const tbody = el("tbody");
+  for (const { exp, slot, e } of rows.slice(0, 2000)) {
+    const tr = el("tr");
+    const run = el("td");
+    run.append(lineKey(slot), document.createTextNode(labelOf(exp)));
+    const kind = el("td");
+    kind.append(el("span", "kind", eventGroup(e) === "session" ? "run" : e.kind));
+    const details = e.details ? Object.entries(e.details).map(([k, v]) => k + "=" + (typeof v === "string" ? v : JSON.stringify(v))).join("  ") : "";
+    tr.append(el("td", "num", clock(e.time)), run, el("td", "num", fmtStep(e.step)), kind, el("td", "", String(e.name ?? "")), el("td", "details", details));
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
   const wrap = el("div", "tablewrap");
   wrap.append(table);
   content.append(wrap);
-  wrap.scrollLeft = scrollX;
   if (focused) content.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
 
@@ -1640,25 +2265,38 @@ function renderNotes() {
     tags.placeholder = "baseline, diverged";
     const note = el("textarea");
     note.value = meta.note ?? "";
-    tags.readOnly = note.readOnly = !!EXPORT;
+    tags.readOnly = note.readOnly = READONLY;
     const tagLabel = el("label", "", "Tags, separated by commas");
     tagLabel.append(tags);
     const noteLabel = el("label", "", "Note");
     noteLabel.append(note);
+    // What this card started from, so a save sends only the user's changes.
+    let loaded = { tags: [...(meta.tags ?? [])], note: meta.note ?? "" };
     const store = async () => {
+      const typed = [...new Set(tags.value.split(",").map(tag => tag.trim()).filter(Boolean))];
+      const added = typed.filter(tag => !loaded.tags.includes(tag));
+      const removed = loaded.tags.filter(tag => !typed.includes(tag));
+      const noteChanged = note.value !== loaded.note;
+      // Read the file again just before writing, so a tag the running job
+      // added since this card opened isn't lost.
+      const response = await request("/api/json?" + query(exp) + "&f=meta").catch(() => null);
+      const current = response?.ok ? await response.json().catch(() => ({})) : (state.meta.get(exp.id) ?? {});
+      const kept = (current.tags ?? []).filter(tag => !removed.includes(tag));
       const next = {
-        ...(state.meta.get(exp.id) ?? {}),
-        tags: [...new Set(tags.value.split(",").map(tag => tag.trim()).filter(Boolean))],
-        note: note.value,
+        ...current,
+        tags: [...kept, ...added.filter(tag => !kept.includes(tag))],
+        note: noteChanged ? note.value : current.note ?? "",
       };
+      loaded = { tags: [...next.tags], note: next.note };
       state.meta.set(exp.id, next);
+      if (document.activeElement !== tags) tags.value = next.tags.join(", ");
       await post("/api/meta?" + query(exp), next);
       renderTree();
     };
     tags.onchange = store;
     note.onchange = store;
     card.append(title, tagLabel, noteLabel);
-    if (!EXPORT) card.append(makeTrashButton(exp));
+    if (!READONLY) card.append(makeTrashButton(exp));
     content.append(card);
   }
 }
@@ -1670,8 +2308,8 @@ function makeTrashButton(exp) {
   const button = el("button", "", "Move to trash");
   const status = el("span", "", "");
   status.setAttribute("role", "status");
-  const item = state.tree.groups.find(g => g.name === exp.g)?.experiments.find(e => e.name === exp.e);
-  if (item && item.age < LIVE_SECONDS) {
+  const item = treeItem(exp);
+  if (item && (item.state?.alive ?? item.age < LIVE_SECONDS)) {
     button.disabled = true;
     status.textContent = "Still logging. Runs can be moved to trash once they stop.";
   }
@@ -1712,13 +2350,17 @@ function render() {
   else if (state.tab === "images") renderImages();
   else if (state.tab === "table") renderTable();
   else if (state.tab === "hyper") renderHyper();
+  else if (state.tab === "samples") renderSamples();
+  else if (state.tab === "events") renderEvents();
+  else if (state.tab === "run") renderRun();
   else if (!$("content").contains(document.activeElement)) renderNotes();   // don't wipe text being typed
 }
 for (const button of document.querySelectorAll("#tabs button")) {
   button.onclick = () => {
     state.tab = button.dataset.tab;
     for (const other of document.querySelectorAll("#tabs button")) other.setAttribute("aria-selected", other === button);
-    renderCharts.signature = renderHyper.signature = null;
+    renderCharts.signature = null;
+    for (const key of Object.keys(signatures)) signatures[key] = null;
     $("content").replaceChildren();
     render();
     poll();
@@ -1751,6 +2393,8 @@ $("copy").onclick = async () => {
 };
 $("closelatex").onclick = () => $("latex").close();
 $("logy").onchange = event => { state.logy = event.target.checked; drawAll(); };
+$("markers").onchange = event => { state.markers = event.target.checked; drawAll(); };
+$("closediff").onclick = () => $("diff").close();
 $("reset").onclick = () => setZoom(null);
 addEventListener("resize", drawAll);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTheme(); state.version++; renderTree(); render(); });

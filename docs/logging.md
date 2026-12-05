@@ -10,6 +10,25 @@ logger = ALAG(group="my-group", experiment="my-experiment", config={"lr": 3e-4})
 
 If an experiment with that name already exists in the group, ALAG creates a new one with a number on the end, such as `my-experiment-2`, so a re-run never mixes with earlier results. `logger.experiment` holds the name it used.
 
+## Adding to an existing run
+
+To continue a run, such as after the job was preempted, pass `resume=True`. ALAG appends to the same folder, and steps continue from the last one logged:
+
+```python
+logger = ALAG("my-group", "my-experiment", resume=True)
+```
+
+If the run doesn't exist yet, it's created, so the same line works for the first start and every restart.
+
+To add results from a separate script, such as test scores from an evaluation, attach to the run's folder:
+
+```python
+with ALAG.attach("logs/my-group/my-experiment") as logger:
+    logger.log({"test/acc": 0.91, "test/loss": 0.31})
+```
+
+Each start, resume and attach is a session in the run's record, so you can see what evaluated what. A script attached to a run that's still training adds its values without touching the run's status.
+
 ## Scalars
 
 ```python
@@ -21,6 +40,8 @@ Values can be Python numbers or 0-d tensors, including GPU tensors. Leave out `s
 Values that aren't numbers are skipped. `nan` and `inf` are kept, and show as gaps in the chart.
 
 The part of a name before the first slash picks the chart's section in the viewer, so `train/loss` goes under `train`.
+
+Every run gets a [status](watching.md), so the viewer and `alag watch` can tell whether it's running, stalled, finished or failed. Pass `total_steps` to get an ETA.
 
 ## Images
 
@@ -34,6 +55,42 @@ The viewer shows each image name with a slider to move between steps. Names can 
 ## Hyperparameters
 
 The `config` you pass to `ALAG` is saved as `config.json` and shown in the viewer's **Hyperparameters** tab. Nested dictionaries are fine. Values that JSON can't store are saved as text.
+
+## How the run was made
+
+When a run starts, ALAG records how it was started, in `run.json`:
+
+- the command line and working directory
+- the git commit and branch of the script's folder; uncommitted changes, including new files, are saved to `git-1.diff` beside it
+- the machine, operating system, GPUs and `CUDA_VISIBLE_DEVICES`
+- the Python version and the versions of the libraries the program imported, such as torch and numpy
+- when it ended and how: finished, or failed with the traceback
+
+The viewer's **Run** tab compares these across runs and highlights what differs, so a different command line, commit or batch-size default stands out. Pass `record=False` to turn it off.
+
+## Text samples
+
+For models that write text, save samples with the wrong part marked:
+
+```python
+logger.log_sample("trace", input=question, output=model_answer, expected=reference)
+```
+
+With `expected`, ALAG marks the first line where the output differs. To mark it yourself, pass `wrong=`: a line number counting from 1, a `(start, end)` character range in the output, or a list of these. `case=` names the example, so the viewer can show the same one across runs; it defaults to the input.
+
+The **Samples** tab lists the cases, shows each run's output side by side with the wrong part highlighted, and counts where each run first goes wrong.
+
+## Events
+
+Record things that happen, with optional details:
+
+```python
+logger.event("raise dial", level=3)
+logger.text("batch short: 112 of 128")
+logger.checkpoint("checkpoints/step-4000.pt", val_loss=0.41)
+```
+
+Events and checkpoints show as markers on the charts, and everything, including text lines, is listed in the **Events** tab with its time and step. Starting, resuming, finishing and failing are recorded as events too.
 
 ## Tags and notes
 
@@ -90,9 +147,15 @@ On an RTX 3050 laptop GPU, a `logger.log` call with a GPU tensor took about 15 Â
 
 `logger.log_image` does its work immediately, because matplotlib isn't thread-safe. Log images occasionally, not on every step.
 
+## When something goes wrong
+
+Logging never stops your training. If a value can't be turned into a number, such as `None` or a 2-element tensor, it's skipped with a warning the first time it happens for that metric. If writing fails, such as on a full disk, values are kept in memory and written once it works again; the run's status shows the error meanwhile.
+
+If a group's `flags.json` or `layout.json` isn't valid JSON, such as after a hand edit, it's kept as `layout.json.corrupt-<time>` instead of being replaced, with a warning.
+
 ## Finishing a run
 
-Queued values are written when your program exits, including after an exception. If the process is killed outright, you can lose about the last second of values.
+Queued values are written when your program exits, including after an exception, which marks the run as failed. If the process is killed outright, you can lose about the last second of values. Calling `log()` after `close()` raises an error.
 
 To finish earlier, call `logger.close()`, or use a `with` block:
 

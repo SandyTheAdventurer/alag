@@ -20,7 +20,7 @@ alag path/to/logs --export report.html
 
 This writes one HTML file that opens in any browser, with no server or install. It opens on the most recently updated group, with its experiments selected. The [live demo](demo.html) on this site is one of these files.
 
-You can still select experiments, zoom, smooth, merge seeds and export charts. It's a read-only snapshot, so it doesn't update, and notes, tags, flags, sections and pins can't be changed.
+You can still select experiments, zoom, smooth, merge seeds, export charts, and look at samples, events, results and run records. It's a read-only snapshot, so it doesn't update, and notes, tags, flags, sections and pins can't be changed.
 
 !!! warning "The file holds everything"
     The file contains everything in the log folder, including every group, config, note and image. To share only part of it, export a folder with just those groups. Runs with many images can make the file large.

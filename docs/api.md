@@ -4,7 +4,7 @@
 from alag import ALAG
 ```
 
-## `ALAG(group, experiment, config=None, root="logs", tags=None, note=None, system_metrics=False)`
+## `ALAG(group, experiment, config=None, root="logs", tags=None, note=None, system_metrics=False, resume=False, total_steps=None, stall_after=None, record=True)`
 
 Starts logging one run to `<root>/<group>/<experiment>/`.
 
@@ -17,6 +17,10 @@ Starts logging one run to `<root>/<group>/<experiment>/`.
 | `tags` | List of tags to add. |
 | `note` | Note to set. |
 | `system_metrics` | Log CPU, RAM and GPU use every 10 seconds. Needs `pip install 'alag[system]'`. |
+| `resume` | Add to the experiment if it exists, instead of making `-2`. |
+| `total_steps` | The last step, for an ETA. |
+| `stall_after` | Seconds without `log()` before the run counts as stalled. |
+| `record` | Save how the run was made in `run.json`. |
 
 `group` and `experiment` can't be empty, `.` or `..`, or contain slashes.
 
@@ -28,6 +32,12 @@ Attributes: `logger.path` is the run's folder, and `logger.experiment` is the na
 |---|---|
 | `log(metrics, step=None)` | Queue a dictionary of scalars. Without `step`, counts up from the last step. |
 | `log_image(name, image, step=None)` | Save an image from a file path or a matplotlib figure. Without `step`, uses the last logged step. |
+| `log_sample(kind, input, output, expected=None, wrong=None, case=None, step=None)` | Save a text sample with its wrong part marked. |
+| `event(name, step=None, **details)` | Record an event, shown as a marker on the charts. |
+| `text(message, step=None)` | Record a line of text. |
+| `checkpoint(path, step=None, **metrics)` | Record a saved checkpoint, with optional scores. |
+| `progress(total_steps)` | Set the last step, for an ETA. |
+| `goal(metric, direction)` | Say whether `"min"` or `"max"` is best, for the results table. |
 | `tag(*tags)` | Add tags. |
 | `note(text)` | Set the note, replacing any earlier one. |
 | `flag(metric, by_step, below=None, above=None)` | Set a target for the group. Pass exactly one of `below` or `above`. |
@@ -36,17 +46,19 @@ Attributes: `logger.path` is the run's folder, and `logger.experiment` is the na
 | `flush()` | Write everything queued so far to disk. |
 | `close()` | Flush and stop. Runs automatically at exit. |
 
-`ALAG` is also a context manager: a `with` block calls `close()` at the end.
+`ALAG` is also a context manager: a `with` block calls `close()` at the end, and an exception inside it marks the run as failed.
+
+## `ALAG.attach(path, **kwargs)`
+
+Opens an existing run's folder to add to it, such as `ALAG.attach("logs/my-group/my-run")`. Raises `FileNotFoundError` if there's no run there.
 
 ## `alag` command
 
 ```
-Usage: alag [LOGDIR] [--port PORT]
+Usage: alag [LOGDIR] [--port PORT] [--host ADDRESS]
        alag [LOGDIR] --export FILE
-
-  LOGDIR         Folder of logged experiments (default: logs)
-  --port PORT    Port to use (default: 6100, or the next free one)
-  --export FILE  Write everything in LOGDIR to one read-only HTML file
-  --version      Print the version
-  --help         Print this help
+       alag watch RUN [--every MINUTES]
+       alag check RUN --expect KINDS
 ```
+
+See [Viewing](viewing.md), [Sharing](sharing.md) and [Watching runs](watching.md). `alag --help` lists every option.

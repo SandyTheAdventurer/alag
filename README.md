@@ -22,7 +22,7 @@ pip install alag
 
 This gives you the `ALAG` class for your training code and the `alag` command for viewing results.
 
-Wheels are built for Linux (x86-64 and ARM, glibc 2.17 or newer) and Windows. On macOS, pip builds ALAG from source, which needs [Rust](https://rustup.rs).
+Wheels are built for Linux (x86-64 and ARM, glibc 2.17 or newer), macOS (Intel and Apple Silicon) and Windows. On any other platform, pip builds ALAG from source, which needs [Rust](https://rustup.rs).
 
 ## Usage
 
@@ -31,9 +31,12 @@ Log from your training code:
 ```python
 from alag import ALAG
 
-logger = ALAG(group="my-group", experiment="my-experiment", config={"lr": 3e-4})
+logger = ALAG(group="my-group", experiment="my-experiment", config={"lr": 3e-4}, total_steps=10_000)
 
 logger.log({"train/loss": 0.42}, step=100)
+logger.log_sample("trace", question, answer, expected=reference)  # wrong line marked
+logger.event("raise dial", level=3)                               # a marker on the charts
+logger.checkpoint("checkpoints/step-100.pt", val_loss=0.41)
 logger.log_image("confusion-matrix", "confusion.png", step=100)  # from a file
 logger.log_image("loss-curve", fig, step=100)                    # from a matplotlib figure
 
@@ -44,7 +47,7 @@ logger.section("validation", "val/loss", "bleu")
 logger.pin("val/loss")
 ```
 
-`ALAG` also takes `tags=[...]`, `note="..."` and `system_metrics=True` directly.
+`ALAG` also takes `tags=[...]`, `note="..."`, `system_metrics=True`, `resume=True` and `stall_after=` directly. To add test scores to a finished run from another script, use `ALAG.attach("logs/my-group/my-experiment")`.
 
 Then view your experiments:
 
@@ -52,6 +55,8 @@ Then view your experiments:
 alag                # serves ./logs at http://localhost:6100
 alag path/to/logs --port 8000
 alag --export report.html   # one HTML file to send to someone
+alag --host 0.0.0.0         # read-only, for another computer on your network
+alag watch logs/my-group/my-experiment   # wait until it finishes, fails, stalls or hits NaN
 ```
 
 If an experiment with that name already exists in the group, ALAG creates a new one with a number on the end, such as `my-experiment-2`, so a re-run never mixes with earlier results.
@@ -75,7 +80,17 @@ Queued values are written when your program exits, including after an exception.
 - **Scalars**, such as loss and accuracy.
 - **Images**, such as custom graphs you make yourself.
 - **Hyperparameters**, from the `config` you pass to `ALAG`.
+- **Text samples**, with the wrong part marked, compared across runs.
+- **Events and checkpoints**, shown as markers on the charts.
+- **How the run was made**: command line, git commit and uncommitted changes, machine, GPUs and library versions.
+- **Status**: running, stalled, NaN, killed, failed or finished, with an ETA.
 - **System metrics**, if you turn them on.
+
+### Watching runs
+
+`alag watch logs/my-group/my-run` waits until the run ends and exits with a code that says how: 0 finished, 1 failed, 2 stalled, 3 NaN, 4 killed, 5 can't write logs. Meanwhile it prints a line every 5 minutes, such as `running · step 4,200 of 10,000 · val/loss 0.41 · ETA 3:42 am`.
+
+A run is stalled when the process is alive but your code hasn't called `log()` for 10 minutes (change it with `stall_after=`), and killed when its heartbeat stops. `alag check RUN --expect metrics,samples,events` checks that a smoke run logged everything it should have. See the [docs](https://sandytheadventurer.github.io/alag/watching/) for details.
 
 ### System metrics
 
@@ -123,7 +138,9 @@ step,time,metric,value
 
 The `alag` command is a small compiled Rust program that generates an HTML page and serves it on localhost. The page updates automatically while your experiments are training.
 
-A panel on the left lists your groups and the experiments inside them. Select experiments in the panel to compare them: each metric gets one chart, with a line for every selected experiment.
+A panel on the left lists your groups and the experiments inside them, each with its state. Select experiments in the panel to compare them: each metric gets one chart, with a line for every selected experiment.
+
+Besides charts and images, tabs show text samples side by side, every event, a results table with best and latest values against a baseline, hyperparameters, and how each run was made.
 
 ### Hyperparameters
 

@@ -27,6 +27,7 @@ theme:
 nav:
   - Home: index.md
   - Logging: logging.md
+  - Watching runs: watching.md
   - Viewing: viewing.md
   - Sharing: sharing.md
   - Storage: storage.md

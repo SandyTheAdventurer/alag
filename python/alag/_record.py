@@ -70,8 +70,9 @@ def _gpus():
 def _packages():
     """Versions of the libraries this program has imported, such as torch and numpy."""
     found = {}
+    stdlib = getattr(sys, "stdlib_module_names", ())  # Python 3.10 and later
     for name, module in list(sys.modules.items()):
-        if "." in name or name.startswith("_") or module is None:
+        if "." in name or name.startswith("_") or module is None or name in stdlib:
             continue
         version = getattr(module, "__version__", None)
         if isinstance(version, str):

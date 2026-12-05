@@ -11,6 +11,11 @@ logs/
     └── my-experiment/
         ├── config.json    # the experiment's settings
         ├── metrics.csv    # every scalar, appended as it is logged
+        ├── samples.jsonl  # text samples, one JSON object per line
+        ├── events.jsonl   # events, text lines and checkpoints
+        ├── status.json    # running, finished or failed, with a heartbeat
+        ├── run.json       # how the run was made, one entry per session
+        ├── git-1.diff     # uncommitted changes when session 1 started
         ├── meta.json      # tags and note
         └── images/        # logged images, as <name>/<step>.png
 ```
@@ -25,7 +30,7 @@ step,time,metric,value
 200,1762444812.7,val/loss,0.45
 ```
 
-`time` is Unix time in seconds. To load a run in pandas and get one column per metric:
+`time` is Unix time in seconds. Several processes can add to the same run safely: each writes whole lines at once. To load a run in pandas and get one column per metric:
 
 ```python
 import pandas as pd

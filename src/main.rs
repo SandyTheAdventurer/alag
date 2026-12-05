@@ -928,7 +928,7 @@ mod tests {
         assert!(get("/file?g=g&e=e&p=run.json").starts_with("HTTP/1.1 404"));
         let tree = get("/api/tree");
         assert!(tree.contains(r#""state":{"name":"unknown""#) || tree.contains(r#""name":"running""#), "{tree}");
-        assert!(!get("/").contains("ALAG_READONLY"));
+        assert!(!get("/").contains("window.ALAG_READONLY = true"));
         fs::remove_dir_all(&server.root).unwrap();
     }
 
