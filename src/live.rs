@@ -102,8 +102,9 @@ impl Drop for Listening<'_> {
     }
 }
 
-/// Sizes and modified times of every file in each group and run folder. Image
-/// folders count by their own time, which changes when a file is added.
+/// Names of the folders, and the names, sizes and modified times of every file
+/// in each group and run folder. Folder times are left out: Windows updates
+/// them on its own a moment after a write, which would look like a change.
 pub fn fingerprint(root: &Path) -> u64 {
     let mut hasher = DefaultHasher::new();
     let add = |path: &Path, depth: usize, hasher: &mut DefaultHasher| {
@@ -114,14 +115,14 @@ pub fn fingerprint(root: &Path) -> u64 {
         for entry in names {
             let Ok(meta) = entry.metadata() else { continue };
             entry.file_name().hash(hasher);
-            let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
-            modified.hash(hasher);
             if meta.is_dir() {
                 if depth < 2 && !entry.file_name().to_string_lossy().starts_with('.') {
                     dirs.push(entry.path());
                 }
             } else {
                 meta.len().hash(hasher);
+                let modified = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+                modified.hash(hasher);
             }
         }
         dirs
