@@ -574,7 +574,8 @@ def test_tree_ram_counts_child_processes(tmp_path):
 
     process = psutil.Process()
     alone = logger_module._tree_ram_gb(psutil, process)
-    child = subprocess.Popen([sys.executable, "-c", "import time; b = bytearray(200 * 2**20); b[::4096] = b'x' * len(b[::4096]); time.sleep(30)"])
+    # Random bytes, because macOS compresses memory and repeated bytes take almost none.
+    child = subprocess.Popen([sys.executable, "-c", "import os, time; b = os.urandom(200 * 2**20); time.sleep(30)"])
     try:
         deadline = time.time() + 20
         while time.time() < deadline:

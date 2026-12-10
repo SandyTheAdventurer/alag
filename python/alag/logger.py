@@ -937,7 +937,8 @@ def _tree_ram_gb(psutil, process):
 
     On Linux each process's PSS counts shared pages once, split between the
     processes sharing them. Elsewhere it's this process's RSS plus the memory
-    unique to each child.
+    unique to each child, or the child's RSS where that can't be read (macOS
+    only lets root read it).
     """
     try:
         children = process.children(recursive=True)
@@ -959,6 +960,11 @@ def _tree_ram_gb(psutil, process):
     for child in children:
         try:
             total += child.memory_full_info().uss
+            continue
+        except Exception:
+            pass
+        try:
+            total += child.memory_info().rss
         except Exception:
             continue
     return total / 2**30

@@ -58,11 +58,13 @@ impl Live {
     /// Answers `/api/live` with a server-sent event stream until the page goes away.
     pub fn serve(&self, stream: &mut TcpStream) -> io::Result<()> {
         let _listening = Listening::new(self);
+        // Noted before the page hears anything, so a change made the moment it
+        // connects is still sent.
+        let mut seen = self.shared.lock().map_or(0, |s| s.generation);
         stream.write_all(
             b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\n\
               Connection: keep-alive\r\n\r\nretry: 3000\n\ndata: hello\n\n",
         )?;
-        let mut seen = self.shared.lock().map_or(0, |s| s.generation);
         loop {
             let guard = self.shared.lock().map_err(|_| io::Error::other("lock"))?;
             let (guard, _) = self
@@ -163,6 +165,8 @@ mod tests {
             let _ = serving.serve(&mut stream);
         });
         let stream = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        // Fail instead of hanging if the change never arrives.
+        stream.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
         let mut reader = BufReader::new(stream);
         let mut text = String::new();
         while !text.contains("data: hello") {
