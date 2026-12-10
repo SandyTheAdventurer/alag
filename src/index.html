@@ -84,7 +84,7 @@ h2:first-child { margin-top: 4px; }
 .chart { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 4px; min-width: 0; }
 .charthead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px 10px; margin-bottom: 4px; }
 .chart h3 { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.tools { display: flex; gap: 2px; }
+.tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; min-width: 0; }
 .tool, .link { border: 0; background: none; cursor: pointer; color: var(--text-2); font-size: 12px; padding: 1px 5px; border-radius: 4px; }
 .tool:hover, .link:hover { background: var(--panel); color: var(--text); }
 .flagform { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 6px 0; font-size: 12px; color: var(--text-2); }
@@ -161,6 +161,14 @@ th.varies .sort { font-weight: 600; color: var(--text); }
 .delta.better { color: var(--s3); }
 .delta.worse { color: var(--s8); }
 td.base { background: var(--panel); }
+td.best { font-weight: 700; color: var(--text); }
+table.hyper.tall th[scope=row] { text-align: left; white-space: nowrap; }
+table.hyper.tall th.runhead { white-space: nowrap; }
+.gridcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.gridcard { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--surface); }
+.gridcard h3 { margin: 0 0 6px; font-size: 13px; }
+.gridcard table { width: 100%; }
+.gridcard th[scope=row] { text-align: left; font-weight: 500; color: var(--text-2); }
 .samples { display: grid; grid-template-columns: minmax(200px, 300px) minmax(0, 1fr); gap: 14px; align-items: start; }
 .caselist { border: 1px solid var(--line); border-radius: 8px; max-height: 72vh; overflow-y: auto; }
 .case { display: flex; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-bottom: 1px solid var(--line); background: none; cursor: pointer; font-size: 12px; text-align: left; }
@@ -184,6 +192,56 @@ td.details { white-space: normal; max-width: 460px; color: var(--text-2); font-s
 #diff::backdrop { background: #0006; }
 #diff h2 { margin: 0 0 8px; color: var(--text); font-size: 14px; }
 #diff pre.text { max-height: 65vh; }
+#showarchived { margin-top: 8px; }
+.row.archived .name { opacity: .6; }
+.live.archived { border-style: dashed; }
+#chartfilter { width: 170px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.control[hidden], #chartfilter[hidden], .barbtn[hidden] { display: none; }
+.barbtn { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--text-2); font-size: 13px; }
+.barbtn[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; }
+.menu { position: relative; }
+.menu > button { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 2px 8px; cursor: pointer; color: var(--text-2); font-size: 13px; }
+.popover { position: absolute; top: calc(100% + 4px); left: 0; z-index: 6; min-width: 220px; max-height: 60vh; overflow-y: auto;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 4px 16px #0003; padding: 6px 10px; }
+.popover label { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 13px; color: var(--text); white-space: nowrap; }
+.popover .sub { color: var(--text-3); font-size: 12px; margin: 6px 0 2px; }
+.count { color: var(--text-3); font-size: 12px; margin: 0 0 8px; }
+.viewline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 4px 0 8px; font-size: 13px; color: var(--text-2); }
+.viewline strong { color: var(--text); }
+h2.sectionhead { display: flex; align-items: baseline; gap: 8px; }
+.chart.picking { cursor: pointer; }
+.chart.picking canvas { cursor: pointer; }
+.chart.picked { outline: 2px solid var(--accent); outline-offset: -1px; }
+.pick { margin: 0 6px 0 0; accent-color: var(--accent); }
+#pickbar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px;
+  margin: 0 16px 12px; padding: 8px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 -2px 12px #0002; font-size: 13px; }
+#pickbar[hidden] { display: none; }
+#pickbar button { border: 1px solid var(--line); background: var(--surface); border-radius: 6px; padding: 2px 10px; cursor: pointer; font-size: 13px; }
+#pickbar button:disabled { opacity: .5; cursor: default; }
+#pickbar input { width: 130px; padding: 2px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.hiddenline { margin: 16px 0 0; color: var(--text-2); font-size: 13px; }
+.stylekey { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: -2px 0 4px; font-size: 12px; color: var(--text-2); }
+.stylekey span { display: inline-flex; align-items: center; gap: 6px; }
+.picker { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; font-size: 12px; color: var(--text-2); }
+.picker[hidden] { display: none; }
+.picker .choices { max-height: 180px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.picker .choices label { display: flex; align-items: center; gap: 6px; padding: 1px 0; color: var(--text); }
+.picker .actions { display: flex; gap: 8px; align-items: center; }
+.picker input[type=search], .picker input[type=text] { padding: 2px 6px; border: 1px solid var(--line); border-radius: 5px; background: var(--surface); font-size: 12px; }
+.picker button { border: 1px solid var(--line); background: var(--panel); border-radius: 5px; font-size: 12px; cursor: pointer; padding: 1px 8px; }
+.segment { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.segment button { border: 0; background: none; padding: 2px 9px; cursor: pointer; color: var(--text-2); font-size: 12px; }
+.segment button[aria-pressed="true"] { background: var(--panel); color: var(--text); font-weight: 600; }
+.segment button + button { border-left: 1px solid var(--line); }
+td.best { font-weight: 700; }
+.tall th.fieldname { position: sticky; left: 0; background: var(--surface); text-align: left; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.card h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.card table { width: 100%; table-layout: fixed; }
+.card th { width: 45%; font-weight: 400; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+.card td { overflow: hidden; text-overflow: ellipsis; }
+.card tr.varies th { color: var(--text); font-weight: 600; }
 @media (max-width: 760px) {
   .samples { grid-template-columns: minmax(0, 1fr); }
   body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 38vh minmax(0, 1fr); height: 100vh; }
@@ -199,6 +257,7 @@ td.details { white-space: normal; max-width: 460px; color: var(--text-2); font-s
     <h1>ALAG</h1>
     <p id="exported" hidden></p>
     <input id="filter" type="search" placeholder="Filter experiments" aria-label="Filter experiments">
+    <label id="showarchived" class="control" hidden><input type="checkbox"> <span>Show archived</span></label>
   </header>
   <div id="tree"></div>
 </aside>
@@ -215,16 +274,20 @@ td.details { white-space: normal; max-width: 460px; color: var(--text-2); font-s
         <button role="tab" data-tab="run" aria-selected="false">Run</button>
         <button role="tab" data-tab="notes" aria-selected="false">Notes</button>
       </div>
-      <label class="control">Smoothing <input id="smooth" type="range" min="0" max="0.99" step="0.01" value="0"><span id="smoothval">0</span></label>
-      <label class="control">X axis <select id="xaxis"><option value="step">Step</option><option value="time">Time</option></select></label>
-      <label class="control"><input id="logy" type="checkbox"> Log Y</label>
-      <label class="control" title="Show events and checkpoints as markers on the charts"><input id="markers" type="checkbox" checked> Events</label>
-      <label class="control" title="Merges selected experiments in a group whose config differs only by seed"><input id="aggregate" type="checkbox"> Mean ± std over seeds</label>
+      <input id="chartfilter" type="search" placeholder="Filter charts  ( / )" aria-label="Filter charts" data-tabs="charts images">
+      <label class="control" data-tabs="charts">Smoothing <input id="smooth" type="range" min="0" max="0.99" step="0.01" value="0"><span id="smoothval">0</span></label>
+      <label class="control" data-tabs="charts">X axis <select id="xaxis"><option value="step">Step</option><option value="time">Time</option></select></label>
+      <label class="control" data-tabs="charts"><input id="logy" type="checkbox"> Log Y</label>
+      <div class="control menu" data-tabs="charts"><button id="eventsbtn" aria-expanded="false" aria-controls="eventsmenu" title="Choose which events are drawn on the charts">Events ▾</button><div id="eventsmenu" class="popover" hidden></div></div>
+      <label class="control" data-tabs="charts table" title="Draw runs that share settings as one line, the mean with a band of ± one standard deviation">Merge <select id="merge"><option value="off">Off</option><option value="seeds">Seeds</option></select></label>
+      <label class="control" data-tabs="charts" id="viewlabel" hidden>View <select id="view"></select></label>
+      <button id="select" class="barbtn" data-tabs="charts" aria-pressed="false" title="Select charts to pin, hide, overlay or save as a view">Select</button>
       <button id="reset" hidden>Reset zoom</button>
     </div>
     <div id="legend"></div>
   </div>
   <div id="content"></div>
+  <div id="pickbar" hidden></div>
 </main>
 <div id="tip"></div>
 <datalist id="sections"></datalist>
@@ -268,22 +331,31 @@ const save = (key, value) => {
   try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
 };
 
+// Chart options kept across reloads. Not in exports, which open as they were made.
+const OPTIONS = { smooth: 0, xaxis: "step", logy: false, markers: true, merge: "off", ...load("alag.options", {}) };
 const state = {
   tree: { root: "", groups: [] },
   selected: new Map(load("alag.selected", []).map(([id, slot]) => [id, slot])),
   hadSaved: load("alag.selected", null) !== null,
   collapsed: new Set(load("alag.collapsed", [])),
-  tab: "charts", filter: "", smooth: 0, xaxis: "step", logy: false,
-  zoom: null, imageStep: null, aggregate: false,
+  tab: "charts", filter: "", smooth: OPTIONS.smooth, xaxis: OPTIONS.xaxis, logy: OPTIONS.logy,
+  zoom: null, imageStep: null, merge: OPTIONS.merge,
+  showArchived: load("alag.showArchived", false),
+  tableLayout: { table: load("alag.layout.table", null), hyper: load("alag.layout.hyper", null), run: load("alag.layout.run", null) },
+  chartFilter: load("alag.chartFilter", ""),
+  view: load("alag.view", null),
+  selecting: false, picked: new Set(), showHidden: false,
+  hiddenEvents: new Set(load("alag.hiddenEvents", [])),
+  eventShow: { checkpoints: true, resumes: true, ...load("alag.eventShow", {}) },
   diffOnly: { hyper: load("alag.hyperDiffOnly", false), run: load("alag.runDiffOnly", false) },
   sort: { hyper: null, run: null, results: null },
-  markers: true, baseline: null, resultsSystem: false,
+  markers: OPTIONS.markers, baseline: null, resultsSystem: false,
   sampleKind: null, sampleCase: null, sampleDiffers: false, sampleFilter: "", sampleSteps: {},
   eventKinds: { event: true, text: true, checkpoint: true, session: true },
   version: 0,            // bumped whenever what the charts show changes
   meta: new Map(),       // experiment id -> {note, tags}
   flags: new Map(),      // group name -> [flag]
-  layouts: new Map(),    // group name -> {sections: {metric: name}, pinned: [name]}
+  layouts: new Map(),    // group name -> layout.json, see readLayout
 };
 const experiments = new Map();   // id -> loaded data
 const signatures = {};           // tab -> what it last drew, so polling doesn't redraw for nothing
@@ -335,7 +407,7 @@ function readTheme() {
   palette = Array.from({ length: SLOTS }, (_, i) => css.getPropertyValue("--s" + (i + 1)).trim());
   for (const name of ["surface", "line", "grid", "text", "text-2", "text-3"]) ink[name] = css.getPropertyValue("--" + name).trim();
 }
-const colorOf = slot => palette[slot % SLOTS];
+const colorOf = slot => slot < 0 ? ink["text-2"] : palette[slot % SLOTS];
 const screenTheme = () => ({ ...ink, series: palette });
 const dashOf = slot => DASHES[Math.floor(slot / SLOTS) % DASHES.length];
 function lineKey(slot) {
@@ -363,11 +435,13 @@ function selectedExperiments() {
   for (const group of state.tree.groups) {
     for (const item of group.experiments) {
       const id = idOf(group.name, item.name);
-      if (state.selected.has(id)) list.push({ exp: experiment(group.name, item.name), slot: state.selected.get(id) });
+      if (!state.selected.has(id) || (!state.showArchived && isArchived(id))) continue;
+      list.push({ exp: experiment(group.name, item.name), slot: state.selected.get(id) });
     }
   }
   return list.sort((a, b) => a.slot - b.slot);
 }
+const isArchived = id => !!state.meta.get(id)?.archived;
 const labelOf = exp => {
   const clash = state.tree.groups.filter(g => g.experiments.some(e => e.name === exp.e)).length > 1;
   return clash ? exp.id : exp.e;
@@ -386,19 +460,40 @@ function sharedName(names) {
   for (const name of names) while (!name.startsWith(prefix)) prefix = prefix.slice(0, -1);
   return prefix.replace(/[-_.= ]*(seed|s)?[-_.= ]*$/i, "") || names[0];
 }
+const merging = () => state.merge !== "off";
+const mergeSetting = () => state.merge.startsWith("key:") ? state.merge.slice(4) : null;
+// Which line a run joins: its own, its seeds', or everyone's with the same value of a setting.
+function mergeKey(exp) {
+  if (state.merge === "seeds") return seedlessConfig(exp);
+  const setting = mergeSetting();
+  if (setting) {
+    const flat = flatten(exp.config ?? {}, "", {});
+    if (setting in flat) return exp.g + "\n" + setting + "=" + flat[setting];
+  }
+  return exp.id;
+}
+// Settings that differ between the selected runs, for the Merge menu.
+function varyingSettings() {
+  const configs = selectedExperiments().map(({ exp }) => flatten(exp.config ?? {}, "", {}));
+  const keys = [...new Set(configs.flatMap(c => Object.keys(c)))].filter(Boolean).sort();
+  return keys.filter(key => new Set(configs.map(c => c[key])).size > 1);
+}
 let itemsCache = null;
 function displayItems() {
   if (itemsCache && itemsCache.version === state.version) return itemsCache.list;
   const buckets = new Map();
   for (const { exp, slot } of selectedExperiments()) {
-    const key = state.aggregate ? seedlessConfig(exp) : exp.id;
+    const key = merging() ? mergeKey(exp) : exp.id;
     if (!buckets.has(key)) buckets.set(key, { id: key, group: exp.g, slot, members: [] });
     buckets.get(key).members.push(exp);
   }
   const list = [...buckets.values()];
+  const setting = mergeSetting();
   for (const item of list) {
     const { members } = item;
-    item.label = members.length > 1 ? sharedName(members.map(exp => exp.e)) + " (" + members.length + " seeds)" : labelOf(members[0]);
+    if (members.length < 2) item.label = labelOf(members[0]);
+    else if (setting) item.label = setting + "=" + flatten(members[0].config ?? {}, "", {})[setting] + " (" + members.length + " runs)";
+    else item.label = sharedName(members.map(exp => exp.e)) + " (" + members.length + " seeds)";
   }
   itemsCache = { version: state.version, list };
   return list;
@@ -414,8 +509,14 @@ function renderTree() {
     tree.append(el("div", "empty", "No experiments in " + state.tree.root));
     return;
   }
+  let archived = 0;
   for (const group of state.tree.groups) {
-    const shown = group.experiments.filter(e => {
+    const visible = group.experiments.filter(e => {
+      const hidden = isArchived(idOf(group.name, e.name));
+      archived += hidden;
+      return state.showArchived || !hidden;
+    });
+    const shown = visible.filter(e => {
       const meta = state.meta.get(idOf(group.name, e.name)) ?? {};
       return [group.name, e.name, meta.note ?? "", ...(meta.tags ?? [])].join("\n").toLowerCase().includes(needle);
     });
@@ -434,7 +535,7 @@ function renderTree() {
     const name = el("span", "name", group.name);
     name.title = group.name;
     const fold = state.collapsed.has(group.name);
-    const count = el("span", "count", (fold ? "▸ " : "▾ ") + group.experiments.length);
+    const count = el("span", "count", (fold ? "▸ " : "▾ ") + visible.length);
     count.onclick = event => {
       event.preventDefault();
       fold ? state.collapsed.delete(group.name) : state.collapsed.add(group.name);
@@ -447,7 +548,7 @@ function renderTree() {
     if (!fold || needle) {
       for (const item of shown) {
         const id = idOf(group.name, item.name);
-        const row = el("label", "row exp");
+        const row = el("label", "row exp" + (isArchived(id) ? " archived" : ""));
         const check = el("input");
         check.type = "checkbox";
         check.checked = state.selected.has(id);
@@ -458,6 +559,7 @@ function renderTree() {
         row.append(check, label);
         const badge = stateBadge(item);
         if (badge) row.append(badge);
+        if (isArchived(id)) row.append(el("span", "live archived", "archived"));
         if (state.selected.has(id)) row.append(lineKey(state.selected.get(id)));
         if (meta.tags?.length) {
           const tags = el("span", "tags");
@@ -469,6 +571,10 @@ function renderTree() {
     }
     tree.append(box);
   }
+  const toggle = $("showarchived");
+  toggle.hidden = !archived;
+  toggle.querySelector("input").checked = state.showArchived;
+  toggle.querySelector("span").textContent = "Show archived (" + archived + ")";
   tree.scrollTop = scroll;
 }
 
@@ -500,7 +606,7 @@ function renderLegend() {
   const legend = $("legend");
   legend.replaceChildren();
   const list = displayItems();
-  if (list.length < 2 && !state.aggregate) return;
+  if (list.length < 2 && !merging()) return;
   for (const { label, slot } of list) {
     const item = el("span");
     item.append(lineKey(slot), document.createTextNode(label));
@@ -534,9 +640,15 @@ function addRows(exp, text) {
     if (exp.start === null) exp.start = t;
     let series = exp.series.get(metric);
     if (!series) exp.series.set(metric, series = { step: [], time: [], y: [] });
+    const y = parseFloat(value);   // "nan" and "inf" become gaps in the line
     series.step.push(+step);
     series.time.push(t - exp.start);
-    series.y.push(parseFloat(value));   // "nan" and "inf" become gaps in the line
+    series.y.push(y);
+    // Whether the metric never goes down, so it can serve as the X axis, like tokens seen.
+    if (Number.isFinite(y)) {
+      if (series.top !== undefined && y < series.top) series.rises = false;
+      series.top = Math.max(series.top ?? y, y);
+    }
   }
   state.version++;
 }
@@ -595,9 +707,105 @@ async function fetchExtras(exp) {
   }
   return changed;
 }
-let polling = false;
+// Runs over 16 MB of metrics.csv aren't downloaded whole. The server sends
+// each metric thinned to the first, last, lowest and highest point of each
+// stretch, which keeps spikes, gaps, best and latest values exact. Zooming in
+// asks for that range in detail. ?mode=series forces this for every run.
+const BIG_RUN = 16e6;
+const SERIES_POINTS = 3000;
+const forceSeries = new URLSearchParams(location.search).get("mode") === "series";
+const usesSeries = exp => !EXPORT && (forceSeries || exp.size > BIG_RUN);
+const columnsOf = data => ({
+  step: data.step.map(v => v ?? NaN), time: data.time.map(v => v ?? NaN), y: data.value.map(v => v ?? NaN), thinned: true,
+});
+function markRises(series) {
+  let top;
+  for (const y of series.y) {
+    if (!Number.isFinite(y)) continue;
+    if (top !== undefined && y < top) { series.rises = false; return series; }
+    top = Math.max(top ?? y, y);
+  }
+  return series;
+}
+async function fetchSeries(exp) {
+  // A live long run is re-read at most every 5 seconds.
+  if (exp.seriesSize === exp.size || Date.now() - (exp.seriesAt ?? 0) < 5000) return false;
+  exp.seriesAt = Date.now();
+  const response = await request("/api/series?" + query(exp));
+  if (!response.ok) return false;
+  const info = await response.json();
+  exp.start = info.start;
+  exp.seriesSize = exp.size;
+  const series = new Map();
+  await Promise.all(info.metrics.map(async metric => {
+    const reply = await request("/api/series?" + query(exp) + "&m=" + encodeURIComponent(metric) + "&points=" + SERIES_POINTS);
+    const data = reply.ok ? await reply.json() : null;
+    if (data) series.set(metric, markRises(columnsOf(data)));
+  }));
+  exp.series = series;
+  exp.detail = null;
+  state.version++;
+  return true;
+}
+// The zoomed range of long runs, in full detail when it holds few enough points.
+async function fetchDetail() {
+  const zoom = state.zoom;
+  if (!zoom || axisMetric()) return;
+  const key = JSON.stringify([zoom, state.xaxis]);
+  const wanted = selectedExperiments().map(({ exp }) => exp).filter(exp => exp.seriesSize !== undefined);
+  await Promise.all(wanted.map(async exp => {
+    if (exp.detail?.key === key) return;
+    const series = new Map();
+    await Promise.all([...exp.series.keys()].map(async metric => {
+      const reply = await request("/api/series?" + query(exp) + "&m=" + encodeURIComponent(metric) + "&points=" + SERIES_POINTS +
+        "&x=" + state.xaxis + "&from=" + zoom[0] + "&to=" + zoom[1]);
+      const data = reply.ok ? await reply.json() : null;
+      if (data) series.set(metric, columnsOf(data));
+    }));
+    exp.detail = { key, series };
+  }));
+  if (state.zoom === zoom && wanted.length) { state.version++; drawAll(); }
+}
+// What a chart draws for a run: zoomed detail when there is some.
+function metricSeries(exp, metric) {
+  const detail = exp.detail;
+  if (detail && state.zoom && state.tab === "charts" && detail.key === JSON.stringify([state.zoom, state.xaxis])) return detail.series.get(metric) ?? exp.series.get(metric);
+  return exp.series.get(metric);
+}
+// Thinned runs don't share steps, so merging them first averages each run
+// over the same 2,000 stretches of steps.
+function onGrid(parts) {
+  let lo = Infinity, hi = -Infinity;
+  for (const part of parts) for (const step of part.step) { lo = Math.min(lo, step); hi = Math.max(hi, step); }
+  if (!(hi > lo)) return parts;
+  const bins = 2000, width = (hi - lo) / bins;
+  return parts.map(part => {
+    const sum = new Float64Array(bins), n = new Uint32Array(bins);
+    part.step.forEach((step, i) => {
+      if (!Number.isFinite(part.y[i])) return;
+      const b = Math.min(bins - 1, Math.floor((step - lo) / width));
+      sum[b] += part.y[i]; n[b]++;
+    });
+    const step = [], y = [];
+    for (let b = 0; b < bins; b++) if (n[b]) { step.push(Math.round(lo + (b + 0.5) * width)); y.push(sum[b] / n[b]); }
+    return { step, y, time: step };
+  });
+}
+// CSV downloads of long runs fetch every row, so they stay exact.
+async function exactRows(exp, metric) {
+  const response = await request("/api/rows?" + query(exp) + "&m=" + encodeURIComponent(metric));
+  const text = response.ok ? await response.text() : "";
+  const step = [], y = [];
+  for (const line of text.split("\n").slice(1)) {
+    if (!line) continue;
+    const [s, , v] = line.split(",");
+    step.push(+s); y.push(parseFloat(v));
+  }
+  return { step, y };
+}
+let polling = false, pollAgain = false;
 async function poll() {
-  if (polling) return;
+  if (polling) { pollAgain = true; return; }   // a change pushed mid-update isn't lost
   polling = true;
   try {
     const response = await request("/api/tree");
@@ -616,19 +824,33 @@ async function poll() {
     }
     if (flagsChanged) state.version++;
     if (!state.hadSaved && !state.selected.size) autoSelect();
-    if (JSON.stringify(tree) !== before) renderTree();
+    if (JSON.stringify(tree) !== before) {
+      renderTree();
+      if (state.tab === "notes") render();   // e.g. "Move to trash" turns on when a run stops
+    }
 
     const list = selectedExperiments();
     for (const group of tree.groups) for (const item of group.experiments) {
       if (state.selected.has(idOf(group.name, item.name))) experiment(group.name, item.name).size = item.size;
     }
-    const results = await Promise.all(list.map(async ({ exp }) => [await fetchMetrics(exp), await fetchExtras(exp)]));
+    const results = await Promise.all(list.map(async ({ exp }) => [usesSeries(exp) ? await fetchSeries(exp) : await fetchMetrics(exp), await fetchExtras(exp)]));
     if (flagsChanged || layoutChanged || results.some(([m, x]) => m || x)) render();
   } catch (error) {
     console.warn("ALAG: update failed", error);
   } finally {
     polling = false;
+    if (pollAgain) { pollAgain = false; poll(); }
   }
+}
+// The server says when files change, so charts update within about a second.
+// Without that connection, the page asks every two seconds as before.
+let liveConnected = false;
+function listen() {
+  if (EXPORT || !window.EventSource) return;
+  const source = new EventSource("/api/live");
+  source.onopen = () => { liveConnected = true; };
+  source.onmessage = event => { if (event.data === "change") poll(); };
+  source.onerror = () => { liveConnected = false; };   // the browser reconnects by itself
 }
 function autoSelect() {
   let newest = null;
@@ -649,6 +871,24 @@ function refresh() {
   poll();
 }
 
+/* ---------- chart search ---------- */
+// Words must all match, -word excludes, and /pattern/ is a regular expression.
+function chartMatcher(text) {
+  const t = text.trim();
+  if (!t) return () => true;
+  if (t.length > 2 && t.startsWith("/") && t.endsWith("/")) {
+    try {
+      const re = new RegExp(t.slice(1, -1), "i");
+      return name => re.test(name);
+    } catch { return () => true; }
+  }
+  const terms = t.toLowerCase().split(/\s+/);
+  return name => {
+    const n = name.toLowerCase();
+    return terms.every(term => term.startsWith("-") && term.length > 1 ? !n.includes(term.slice(1)) : n.includes(term));
+  };
+}
+
 /* ---------- number formatting ---------- */
 function fmt(value) {
   if (!Number.isFinite(value)) return String(value);
@@ -662,7 +902,37 @@ function fmtTime(seconds) {
   const h = Math.floor(seconds / 3600), m = Math.floor(seconds % 3600 / 60), s = Math.floor(seconds % 60);
   return h ? h + "h " + String(m).padStart(2, "0") + "m" : m + "m " + String(s).padStart(2, "0") + "s";
 }
-const fmtX = value => state.xaxis === "time" ? fmtTime(value) : fmtStep(value.toPrecision(6));
+const axisMetric = () => state.xaxis.startsWith("m:") ? state.xaxis.slice(2) : null;
+const fmtX = value => state.xaxis === "time" ? fmtTime(value) : axisMetric() ? fmt(value) : fmtStep(value.toPrecision(6));
+const xTitle = () => state.xaxis === "time" ? "Time" : axisMetric() ?? "Step";
+// Maps steps to the X axis metric by straight lines between the steps it was
+// logged at. Steps outside those come back as NaN, since guessing would mislead.
+function mapSteps(exp, steps) {
+  const source = exp.series.get(axisMetric());
+  if (!source) return null;
+  if (source.mapLength !== source.y.length) {
+    source.mapLength = source.y.length;
+    source.mapSteps = [];
+    source.mapValues = [];
+    source.y.forEach((y, i) => { if (Number.isFinite(y)) { source.mapSteps.push(source.step[i]); source.mapValues.push(y); } });
+  }
+  const sx = source.mapSteps, vx = source.mapValues;
+  return steps.map(step => {
+    if (!sx.length || step < sx[0] || step > sx[sx.length - 1]) return NaN;
+    const i = lowerBound(sx, step);
+    if (sx[i] === step) return vx[i];
+    return vx[i - 1] + (vx[i] - vx[i - 1]) * (step - sx[i - 1]) / (sx[i] - sx[i - 1]);
+  });
+}
+// Metrics that never go down in any selected run that logs them.
+function axisCandidates() {
+  const found = new Map();
+  for (const { exp } of selectedExperiments()) for (const [name, series] of exp.series) {
+    if (name.startsWith("system/") || series.y.length < 2) continue;
+    found.set(name, (found.get(name) ?? true) && series.rises !== false);
+  }
+  return [...found].filter(([, ok]) => ok).map(([name]) => name).sort();
+}
 function niceTicks(min, max, count) {
   const span = max - min || 1;
   const rough = span / count;
@@ -729,10 +999,17 @@ function seriesFor(metric) {
   if (hit && hit.version === state.version) return hit.list;
   const list = [];
   for (const item of displayItems()) {
-    const parts = item.members.map(exp => exp.series.get(metric)).filter(Boolean);
+    const parts = item.members.map(exp => metricSeries(exp, metric)).filter(Boolean);
     if (!parts.length) continue;
-    if (item.members.length > 1) list.push({ ...item, ...aggregate(parts) });
-    else list.push({ ...item, xs: parts[0][state.xaxis], steps: parts[0].step, raw: parts[0].y, ys: smoothed(parts[0].y) });
+    if (item.members.length > 1) list.push({ ...item, ...aggregate(parts.some(p => p.thinned) ? onGrid(parts) : parts) });
+    else if (axisMetric()) {
+      const mapped = mapSteps(item.members[0], parts[0].step);
+      if (!mapped) continue;   // this run doesn't log the X axis metric
+      const keep = [];
+      mapped.forEach((x, i) => { if (Number.isFinite(x)) keep.push(i); });
+      const raw = keep.map(i => parts[0].y[i]);
+      list.push({ ...item, xs: keep.map(i => mapped[i]), steps: keep.map(i => parts[0].step[i]), raw, ys: smoothed(raw) });
+    } else list.push({ ...item, xs: parts[0][state.xaxis], steps: parts[0].step, raw: parts[0].y, ys: smoothed(parts[0].y) });
   }
   seriesCache.set(metric, { version: state.version, list });
   return list;
@@ -783,17 +1060,33 @@ async function removeFlag(flag) {
 }
 
 /* ---------- chart layout ---------- */
+// Keeps fields this page doesn't know, so a newer version's settings survive
+// when this page saves a pin.
 function readLayout(text) {
-  const layout = parseJSON(text, {});
-  return {
-    sections: layout?.sections && typeof layout.sections === "object" ? layout.sections : {},
-    pinned: Array.isArray(layout?.pinned) ? layout.pinned : [],
-    goals: layout?.goals && typeof layout.goals === "object" ? layout.goals : {},
-  };
+  const raw = parseJSON(text, {});
+  const layout = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw } : {};
+  const obj = v => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const list = v => Array.isArray(v) ? v : [];
+  layout.sections = obj(layout.sections);
+  layout.pinned = list(layout.pinned);
+  layout.goals = obj(layout.goals);
+  layout.pinned_sections = list(layout.pinned_sections);
+  layout.hidden = list(layout.hidden);
+  layout.overlays = list(layout.overlays).filter(o => o && typeof o.name === "string" && Array.isArray(o.metrics));
+  layout.views = list(layout.views).filter(v => v && typeof v.name === "string" && Array.isArray(v.charts));
+  return layout;
 }
 const shownLayouts = () => [...new Set(selectedExperiments().map(({ exp }) => exp.g))]
   .map(group => [group, state.layouts.get(group) ?? readLayout("")]);
 const isPinned = name => shownLayouts().some(([, layout]) => layout.pinned.includes(name));
+const isSectionPinned = section => shownLayouts().some(([, layout]) => layout.pinned_sections.includes(section));
+const isHidden = name => shownLayouts().some(([, layout]) => layout.hidden.includes(name));
+// Overlays and views of every group on screen, by name, the first one winning.
+function byName(field) {
+  const found = new Map();
+  for (const [, layout] of shownLayouts()) for (const item of layout[field]) if (!found.has(item.name)) found.set(item.name, item);
+  return [...found.values()];
+}
 const chosenSection = metric => shownLayouts().map(([, layout]) => layout.sections[metric]).find(Boolean) ?? "";
 function sectionOf(metric) {
   const slash = metric.indexOf("/");
@@ -802,7 +1095,7 @@ function sectionOf(metric) {
 // Applies to every group on screen, like flags, so a comparison stays arranged.
 async function changeLayout(change) {
   const changed = shownLayouts().map(([group, layout]) => {
-    const next = { ...layout, sections: { ...layout.sections }, pinned: [...layout.pinned] };
+    const next = structuredClone(layout);
     change(next);
     state.layouts.set(group, next);
     return [group, next];
@@ -815,6 +1108,13 @@ function togglePin(name) {
   changeLayout(layout => {
     layout.pinned = layout.pinned.filter(other => other !== name);
     if (pin) layout.pinned.push(name);
+  });
+}
+function toggleIn(field, name) {
+  const on = !shownLayouts().some(([, layout]) => layout[field].includes(name));
+  changeLayout(layout => {
+    layout[field] = layout[field].filter(other => other !== name);
+    if (on) layout[field].push(name);
   });
 }
 
@@ -899,6 +1199,9 @@ function buildScene(metric, list, flags, o) {
   const text = (x, y, value, color, anchor, extra) => prims.push({ k: "text", x, y, text: value, color, anchor, size, ...extra });
   const line = (pts, color, width, extra) => prims.push({ k: "line", pts, color, width, dash: [], alpha: 1, ...extra });
   const seriesColor = slot => theme.series[slot % SLOTS];
+  // Each line carries its color and dash: a run's slot normally, a metric's in an overlay.
+  const lineColor = s => seriesColor(s.colorIndex ?? s.slot);
+  const lineDash = s => s.dash ?? dashOf(s.slot);
 
   let top = 8;
   if (o.title) {
@@ -910,14 +1213,14 @@ function buildScene(metric, list, flags, o) {
     for (const s of list) {
       const width = 24 + textWidth(s.label, size, font) + 14;
       if (x + width > W - 10 && x > 10) { x = 10; y += size + 7; }
-      line([[x, y - 4], [x + 18, y - 4]], seriesColor(s.slot), 2, { dash: dashOf(s.slot) });
+      line([[x, y - 4], [x + 18, y - 4]], lineColor(s), 2, { dash: lineDash(s) });
       text(x + 24, y, s.label, theme["text-2"], "start");
       x += width;
     }
     top = y + 12;
   }
 
-  const logY = state.logy;
+  const logY = state.logy && !o.noLog;
   const yTicks = logY
     ? niceTicks(t0, t1, 4).filter(Number.isInteger).map(v => ({ at: v, text: fmt(10 ** v) }))
     : niceTicks(t0, t1, 5).map(v => ({ at: v, text: fmt(v) }));
@@ -939,7 +1242,7 @@ function buildScene(metric, list, flags, o) {
     else text(px(tick), plot.b + size + 6, label, theme["text-3"], "middle");
   }
   line([[plot.l, plot.b + 0.5], [plot.r, plot.b + 0.5]], theme.line, 1);
-  if (o.title) text((plot.l + plot.r) / 2, H - 8, state.xaxis === "time" ? "Time" : "Step", theme["text-2"], "middle");
+  if (o.title) text((plot.l + plot.r) / 2, H - 8, xTitle(), theme["text-2"], "middle");
 
   const columns = Math.ceil(plot.r - plot.l);
   for (const s of list) {
@@ -947,26 +1250,49 @@ function buildScene(metric, list, flags, o) {
       const shown = pick(s.xs, s.ys, x0, x1, columns, usable).filter(i => i >= 0 && usable(s.lo[i]));
       if (shown.length > 1) {
         const pts = shown.map(i => [px(s.xs[i]), y(s.hi[i])]).concat(shown.slice().reverse().map(i => [px(s.xs[i]), y(s.lo[i])]));
-        prims.push({ k: "poly", pts, color: seriesColor(s.slot), alpha: 0.18, clip: true });
+        prims.push({ k: "poly", pts, color: lineColor(s), alpha: 0.18, clip: true });
       }
     }
     if (state.smooth && s.raw) {
       for (const run of segments(pick(s.xs, s.raw, x0, x1, columns, usable))) {
-        line(run.map(i => [px(s.xs[i]), y(s.raw[i])]), seriesColor(s.slot), 1, { alpha: 0.2, dash: dashOf(s.slot), clip: true });
+        line(run.map(i => [px(s.xs[i]), y(s.raw[i])]), lineColor(s), 1, { alpha: 0.2, dash: lineDash(s), clip: true });
       }
     }
     for (const run of segments(pick(s.xs, s.ys, x0, x1, columns, usable))) {
       const pts = run.map(i => [px(s.xs[i]), y(s.ys[i])]);
       if (pts.length === 1) pts.push([pts[0][0] + 0.01, pts[0][1]]);
-      line(pts, seriesColor(s.slot), 2, { dash: dashOf(s.slot), clip: true });
+      line(pts, lineColor(s), 2, { dash: lineDash(s), clip: true });
     }
   }
 
-  const markers = (o.markers ?? []).filter(m => m.x >= x0 && m.x <= x1).map(m => ({ ...m, px: px(m.x) }));
+  // Event lines. Color says which run; the line says what kind. Labels take up
+  // to two rows at the top, and one that won't fit is left to the tooltip.
+  const markers = (o.markers ?? []).filter(m => m.x >= x0 && m.x <= x1).map(m => ({ ...m, px: px(m.x) })).sort((a, b) => a.px - b.px);
+  const labelSize = size - 1, rows = [-Infinity, -Infinity], labelled = new Set();
   for (const m of markers) {
     const at = Math.round(m.px) + 0.5;
-    line([[at, plot.t], [at, plot.b]], seriesColor(m.slot), 1, { dash: [2, 4], alpha: 0.4, clip: true });
-    prims.push({ k: "poly", pts: [[at - 4, plot.t], [at + 4, plot.t], [at, plot.t + 6]], color: seriesColor(m.slot), alpha: 1, clip: true });
+    const color = m.neutral ? theme["text-2"] : seriesColor(m.colorIndex);
+    if (m.kind === "checkpoint") {
+      line([[at, plot.b - 6], [at, plot.b]], color, 1.5, { clip: true });
+      continue;
+    }
+    if (m.kind === "resume") line([[at, plot.t], [at, plot.b]], theme["text-3"], 1, { clip: true });
+    else line([[at, plot.t], [at, plot.b]], color, 1, { dash: [4, 3], alpha: 0.8, clip: true });
+    const spot = m.name + "@" + Math.round(at);
+    if (labelled.has(spot)) continue;   // two runs with the same event share one label
+    labelled.add(spot);
+    const width = textWidth(m.name, labelSize, font);
+    let placed = null;
+    for (let row = 0; row < rows.length && !placed; row++) {
+      if (at + 3 + width <= plot.r && rows[row] < at + 1) placed = { row, x: at + 3, anchor: "start", end: at + 3 + width + 6 };
+      else if (at - 3 - width >= plot.l && rows[row] < at - 3 - width) placed = { row, x: at - 3, anchor: "end", end: at + 6 };
+    }
+    if (!placed) continue;
+    rows[placed.row] = placed.end;
+    const ly = plot.t + (placed.row + 1) * (labelSize + 3);
+    const left = placed.anchor === "start" ? placed.x - 1 : placed.x - width - 1;
+    prims.push({ k: "poly", pts: [[left, ly - labelSize], [left + width + 2, ly - labelSize], [left + width + 2, ly + 3], [left, ly + 3]], color: theme.surface, alpha: 0.85, clip: true });
+    text(placed.x, ly, m.name, theme["text-2"], placed.anchor, { size: labelSize, clip: true });
   }
 
   for (const flag of flags) {
@@ -981,7 +1307,7 @@ function buildScene(metric, list, flags, o) {
     line([[fx, plot.b], [fx, fy]], ink, 1, { dash, clip: true });
     line([[fx, fy], [fx, fy - 16]], theme.text, 1.5, { clip: true });
     prims.push({ k: "poly", pts: [[fx, fy - 16], [fx + 10, fy - 12.5], [fx, fy - 9]], color: theme.text, alpha: 1, clip: true });
-    const label = flagText(flag);
+    const label = flag.label ?? flagText(flag);
     const width = textWidth(label, size, font);
     const fits = fx + 14 + width < plot.r;
     const left = fits ? fx + 12 : fx - 7 - width;
@@ -1051,14 +1377,15 @@ function drawChart(chart) {
     canvas.height = Math.round(H * ratio);
   }
   const key = [state.version, state.logy, state.zoom, state.markers, W, H].join("/");
-  if (chart.key !== key) {
-    chart.key = key;
-    chart.list = seriesFor(chart.metric);
-    const flags = flagsFor(chart.metric);
+  if (chart.drawKey !== key) {
+    chart.drawKey = key;
+    chart.list = linesFor(chart);
+    const flags = flagsForChart(chart);
     chart.scene = buildScene(chart.metric, chart.list, flags, {
-      W, H, theme: screenTheme(), font: "system-ui, sans-serif", size: 11, markers: markersFor(chart.list),
+      W, H, theme: screenTheme(), font: "system-ui, sans-serif", size: 11, markers: markersFor(chart.list), noLog: isNormalized(chart),
     });
     renderFlagList(chart, flags);
+    renderStyleKey(chart);
   }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -1086,29 +1413,178 @@ function drawChart(chart) {
       if (i < 0 || Math.abs(s.xs[i] - chart.hoverX) > (scene.x1 - scene.x0) * 0.05) continue;
       const v = scene.y(s.ys[i]);
       if (!Number.isFinite(v)) continue;
-      ctx.fillStyle = colorOf(s.slot);
+      ctx.fillStyle = colorOf(s.colorIndex ?? s.slot);
       ctx.strokeStyle = ink.surface;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(scene.px(s.xs[i]), v, 4, 0, 7); ctx.fill(); ctx.stroke();
     }
   }
 }
-// Events and checkpoints of the runs on a chart, at their step or time.
+// Event lines of the runs on a chart. Checkpoints and resumes have their own
+// switches in the Events menu; other events go by name.
 const SESSION_EVENTS = new Set(["start", "resume", "attach", "finish", "fail"]);
+function eventMarker(e) {
+  if (e.kind === "checkpoint") return state.eventShow.checkpoints ? { kind: "checkpoint", name: "checkpoint" + (e.name ? " " + e.name : "") } : null;
+  if (e.kind !== "event") return null;
+  if (e.name === "resume" || e.name === "attach") return state.eventShow.resumes ? { kind: "resume", name: "resumed" } : null;
+  if (e.name === "fail") return { kind: "event", name: "failed" };
+  if (SESSION_EVENTS.has(e.name) || state.hiddenEvents.has(e.name)) return null;
+  return { kind: "event", name: e.name };
+}
+function eventX(exp, e) {
+  if (state.xaxis === "time") return e.time - (exp.start ?? e.time);
+  if (axisMetric()) return mapSteps(exp, [e.step])?.[0];
+  return e.step;
+}
+// One marker per event and run. A run drawn several times (an overlay) gets
+// its markers once. When two or more runs have the same event at the same
+// place, it's drawn once in grey, and the tooltip names the runs.
 function markersFor(list) {
   if (!state.markers) return [];
-  const out = [];
+  const perLine = [], seen = new Set();
   for (const s of list) {
-    if (s.members.length !== 1) continue;   // merged seeds have no single timeline
-    const exp = s.members[0];
-    for (const e of exp.events) {
-      if (e.kind === "text" || e.name === "start" || e.name === "finish") continue;
-      const x = state.xaxis === "time" ? e.time - (exp.start ?? e.time) : e.step;
-      out.push({ x, slot: s.slot, run: s.label, label: (e.kind === "checkpoint" ? "checkpoint " : "") + e.name });
+    const id = s.members.map(exp => exp.g + "/" + exp.e).join("|");
+    if (seen.has(id)) continue;
+    seen.add(id);
+    // Merged seeds keep the events that all of them have at the same step.
+    const found = new Map();
+    s.members.forEach((exp, index) => {
+      const mine = new Map();
+      for (const e of exp.events) {
+        const marker = eventMarker(e);
+        if (!marker) continue;
+        const x = merging() && s.members.length > 1 ? e.step : eventX(exp, e);
+        if (!Number.isFinite(x)) continue;
+        mine.set(marker.name + "@" + x, { ...marker, x });
+      }
+      if (index === 0) for (const [k, m] of mine) found.set(k, m);
+      else for (const k of [...found.keys()]) if (!mine.has(k)) found.delete(k);
+    });
+    perLine.push({ s, markers: [...found.values()] });
+  }
+  const out = [];
+  const owners = new Map();
+  for (const { s, markers } of perLine) {
+    for (const m of markers) {
+      const key = m.name + "@" + m.x;
+      if (!owners.has(key)) owners.set(key, []);
+      owners.get(key).push(s.label);
+    }
+  }
+  const added = new Set();
+  for (const { s, markers } of perLine) {
+    for (const m of markers) {
+      const key = m.name + "@" + m.x, runs = owners.get(key);
+      if (runs.length > 1) {
+        if (added.has(key)) continue;
+        added.add(key);
+        const who = runs.length === perLine.length ? "every run" : runs.length <= 3 ? runs.join(", ") : runs.length + " runs";
+        out.push({ ...m, neutral: true, colorIndex: -1, slot: -1, run: who });
+      } else out.push({ ...m, colorIndex: s.slot, slot: s.slot, run: s.label });
     }
   }
   return out;
 }
+// The Events ▾ menu: a master switch, checkpoints, resumes, then every event name.
+function renderEventsMenu() {
+  const menu = $("eventsmenu");
+  const names = new Set();
+  for (const { exp } of selectedExperiments()) {
+    for (const e of exp.events) if (e.kind === "event" && !SESSION_EVENTS.has(e.name)) names.add(e.name);
+  }
+  const box = (label, checked, change, disabled) => {
+    const row = el("label");
+    const input = el("input");
+    input.type = "checkbox";
+    input.checked = checked;
+    input.disabled = !!disabled;
+    input.onchange = () => { change(input.checked); state.version++; drawAll(); renderEventsMenu(); };
+    row.append(input, document.createTextNode(label));
+    return row;
+  };
+  const off = !state.markers;
+  menu.replaceChildren(
+    box("Draw events on charts", state.markers, on => { state.markers = on; saveOptions(); }),
+    box("Checkpoints (ticks)", state.eventShow.checkpoints, on => { state.eventShow.checkpoints = on; save("alag.eventShow", state.eventShow); }, off),
+    box("Resumes", state.eventShow.resumes, on => { state.eventShow.resumes = on; save("alag.eventShow", state.eventShow); }, off),
+  );
+  if (names.size) menu.append(el("div", "sub", "Events"));
+  for (const name of [...names].sort()) {
+    menu.append(box(name, !state.hiddenEvents.has(name), on => {
+      if (on) state.hiddenEvents.delete(name); else state.hiddenEvents.add(name);
+      save("alag.hiddenEvents", [...state.hiddenEvents]);
+    }, off));
+  }
+  if (!names.size) menu.append(el("div", "sub", "The selected runs have no named events."));
+}
+
+/* ---------- overlays: several metrics on one chart ---------- */
+const OVERLAY_DASHES = [[], [7, 4], [2, 3], [8, 3, 2, 3]];
+const MAX_OVERLAY_RUNS_METRICS = OVERLAY_DASHES.length;   // with several runs, dash tells metrics apart
+const MAX_OVERLAY_METRICS = SLOTS;                          // with one run, color does
+const isNormalized = chart => chart.def.kind === "overlay" && !!chart.def.normalize;
+// The lines a chart draws. Each carries its color and dash.
+function linesFor(chart) {
+  const def = chart.def;
+  if (def.kind !== "overlay") return seriesFor(def.metric);
+  const runs = displayItems().length;
+  const metrics = def.metrics.slice(0, runs > 1 ? MAX_OVERLAY_RUNS_METRICS : MAX_OVERLAY_METRICS);
+  const out = [];
+  metrics.forEach((metric, j) => {
+    for (const s of seriesFor(metric)) {
+      out.push({
+        ...s, metric, runLabel: s.label,
+        label: runs > 1 ? s.label + " · " + metric : metric,
+        colorIndex: runs > 1 ? s.slot : j,
+        dash: runs > 1 ? OVERLAY_DASHES[j] : [],
+      });
+    }
+  });
+  return def.normalize ? out.map(normalized) : out;
+}
+// Scales a line to 0–1 within the visible range. The tooltip shows `real`.
+function normalized(s) {
+  const [a, b] = state.zoom ?? [-Infinity, Infinity];
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < s.ys.length; i++) {
+    if (s.xs[i] < a || s.xs[i] > b || !Number.isFinite(s.ys[i])) continue;
+    lo = Math.min(lo, s.ys[i]); hi = Math.max(hi, s.ys[i]);
+  }
+  if (!Number.isFinite(lo)) return s;
+  const span = hi - lo || 1;
+  const scale = ys => ys && ys.map(v => (v - lo) / span);
+  return { ...s, real: s.ys, ys: scale(s.ys), raw: scale(s.raw), lo: scale(s.lo), hi: scale(s.hi), std: null };
+}
+// Flags of every metric on the chart. On an overlay each says which metric.
+function flagsForChart(chart) {
+  const def = chart.def;
+  if (def.kind !== "overlay") return flagsFor(def.metric);
+  if (def.normalize) return [];   // a target value means nothing on a 0–1 scale
+  return def.metrics.flatMap(metric => flagsFor(metric).map(flag => ({ ...flag, label: metric + " " + flagText(flag) })));
+}
+function keyFor(s) {
+  const key = el("i", "key");
+  const dash = s.dash ?? dashOf(s.slot);
+  key.style.borderTopColor = colorOf(s.colorIndex ?? s.slot);
+  key.style.borderTopStyle = !dash.length ? "solid" : dash[0] <= 2 ? "dotted" : "dashed";
+  return key;
+}
+// The key of an overlay: which dash (several runs) or color (one run) is which metric.
+function renderStyleKey(chart) {
+  const box = chart.styleKey;
+  box.replaceChildren();
+  if (chart.def.kind !== "overlay") return;
+  const runs = displayItems().length;
+  const limit = runs > 1 ? MAX_OVERLAY_RUNS_METRICS : MAX_OVERLAY_METRICS;
+  chart.def.metrics.slice(0, limit).forEach((metric, j) => {
+    const item = el("span");
+    item.append(keyFor({ colorIndex: runs > 1 ? -1 : j, dash: runs > 1 ? OVERLAY_DASHES[j] : [] }), document.createTextNode(metric));
+    box.append(item);
+  });
+  if (chart.def.metrics.length > limit) box.append(el("span", "", "+" + (chart.def.metrics.length - limit) + " more not drawn: with several runs an overlay shows up to " + limit + " metrics"));
+  if (chart.def.normalize) box.append(el("span", "", "Normalized: each line scaled to 0–1"));
+}
+
 function showTip(chart, event) {
   const tip = $("tip");
   const scene = chart.scene;
@@ -1123,18 +1599,19 @@ function showTip(chart, event) {
     if (i >= 0 && (snapped === null || Math.abs(s.xs[i] - target) < Math.abs(snapped - target))) snapped = s.xs[i];
   }
   chart.hoverX = snapped;
-  tip.replaceChildren(el("div", "head", (state.xaxis === "time" ? "Time " : "Step ") + fmtX(snapped)));
+  tip.replaceChildren(el("div", "head", xTitle() + " " + fmtX(snapped)));
   for (const s of chart.list) {
     const i = nearest(s.xs, snapped);
     if (i < 0 || Math.abs(s.xs[i] - snapped) > (scene.x1 - scene.x0) * 0.05) continue;
     const row = el("div", "tiprow");
-    const value = s.std ? fmt(s.ys[i]) + " ± " + fmt(s.std[i]) : fmt(s.ys[i]);
-    row.append(lineKey(s.slot), el("strong", "", value), el("span", "label", s.label));
+    const shownValue = (s.real ?? s.ys)[i];
+    const value = s.std && !s.real ? fmt(shownValue) + " ± " + fmt(s.std[i]) : fmt(shownValue);
+    row.append(keyFor(s), el("strong", "", value), el("span", "label", s.label));
     tip.append(row);
   }
   for (const m of scene.markers.filter(m => Math.abs(m.px - pointer) <= 5)) {
     const row = el("div", "tiprow");
-    row.append(lineKey(m.slot), el("strong", "", "⚑ " + m.label), el("span", "label", m.run));
+    row.append(m.neutral ? el("span", "", "⚑") : lineKey(m.slot), el("strong", "", m.name), el("span", "label", m.run));
     tip.append(row);
   }
   tip.style.display = "block";
@@ -1152,7 +1629,9 @@ function hideTip(chart) {
 function setZoom(zoom) {
   state.zoom = zoom;
   $("reset").hidden = !zoom;
+  state.version++;   // normalized overlays and long runs depend on the zoom
   drawAll();
+  fetchDetail();
 }
 function renderFlagList(chart, flags) {
   const box = chart.flagList;
@@ -1163,19 +1642,19 @@ function renderFlagList(chart, flags) {
     const remove = el("button", "link", "Remove");
     remove.setAttribute("aria-label", "Remove flag " + flagText(flag));
     remove.onclick = () => removeFlag(flag);
-    head.append(el("strong", "", "⚑ " + flagText(flag)));
+    head.append(el("strong", "", "⚑ " + (flag.label ?? flagText(flag))));
     if (!READONLY) head.append(remove);
     row.append(head);
     for (const s of chart.list) {
-      if (!flag.groups.has(s.group)) continue;
-      const result = checkFlag(flag, s);
+      if (!flag.groups.has(s.group) || (s.metric && s.metric !== flag.metric)) continue;
+      const result = checkFlag(flag, s.real ? { ...s, ys: s.real } : s);
       const words = {
         met: "✓ reached at step " + fmtStep(result.step),
         missed: "✗ missed, " + fmt(result.value) + " at step " + fmtStep(flag.step),
         pending: "… not yet, at step " + fmtStep(result.step),
       }[result.state];
       const item = el("div", "flagitem " + result.state);
-      item.append(lineKey(s.slot), el("span", "label", s.label), el("span", "verdict", words));
+      item.append(keyFor(s), el("span", "label", s.label), el("span", "verdict", words));
       row.append(item);
     }
     box.append(row);
@@ -1248,70 +1727,18 @@ function makeSectionForm(chart) {
   };
   return form;
 }
-function makeChart(metric) {
-  const card = el("section", "chart");
-  const head = el("div", "charthead");
-  head.append(el("h3", "", metric));
-  const tools = el("div", "tools");
-  const canvas = el("canvas");
-  canvas.setAttribute("role", "img");
-  canvas.setAttribute("aria-label", "Line chart of " + metric + ". The Table tab lists the latest values.");
-  const chart = { metric, card, canvas, flagList: el("div", "flaglist") };
-  const form = makeFlagForm(chart);
-  const sectionForm = makeSectionForm(chart);
-  const tool = (label, action) => {
-    const button = el("button", "tool", label);
-    button.onclick = action;
-    tools.append(button);
-    return button;
-  };
-  if (!READONLY) {
-    chart.pinTool = tool("Pin", () => togglePin(metric));
-    tool("Section", chart.toggleSection);
-    tool("Flag", () => { form.hidden = !form.hidden; });
-  }
-  for (const kind of Object.keys(EXPORTS)) tool(kind, () => EXPORTS[kind](chart));
-  head.append(tools);
-  card.append(head, form, sectionForm, canvas, chart.flagList);
-
-  const local = event => event.clientX - canvas.getBoundingClientRect().left;
-  canvas.onpointerdown = event => {
-    canvas.setPointerCapture(event.pointerId);
-    chart.drag = { from: local(event), to: local(event) };
-  };
-  canvas.onpointermove = event => {
-    if (chart.drag) { chart.drag.to = local(event); $("tip").style.display = "none"; chart.hoverX = undefined; drawChart(chart); }
-    else showTip(chart, event);
-  };
-  canvas.onpointerup = event => {
-    const drag = chart.drag;
-    chart.drag = undefined;
-    const scene = chart.scene;
-    if (drag && scene && Math.abs(drag.to - drag.from) > 6) {
-      const a = scene.invertX(Math.max(scene.plot.l, Math.min(drag.from, drag.to)));
-      const b = scene.invertX(Math.min(scene.plot.r, Math.max(drag.from, drag.to)));
-      setZoom([a, b]);
-    } else {
-      if (drag && scene && !form.hidden && state.xaxis === "step") {
-        chart.fillFlag(scene.invertX(drag.to), scene.invertY(event.clientY - canvas.getBoundingClientRect().top));
-      }
-      drawChart(chart);
-    }
-  };
-  canvas.onpointerleave = () => hideTip(chart);
-  canvas.ondblclick = () => setZoom(null);
-  return chart;
-}
-function drawAll() { for (const chart of charts.values()) drawChart(chart); }
-
 /* ---------- exports ---------- */
 const PAPER = {
   surface: "#ffffff", grid: "#e6e5e1", line: "#8f8e88", text: "#0b0b0b", "text-2": "#3f3e3b", "text-3": "#52514e",
   series: ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"],
 };
-const paperScene = chart => buildScene(chart.metric, seriesFor(chart.metric), flagsFor(chart.metric), {
-  W: 640, H: 420, theme: PAPER, font: "Arial, Helvetica, sans-serif", size: 12, title: true, legend: true,
-});
+function paperScene(chart) {
+  const list = linesFor(chart);
+  return buildScene(chart.metric, list, flagsForChart(chart), {
+    W: 640, H: 420, theme: PAPER, font: "Arial, Helvetica, sans-serif", size: 12, title: true, legend: true,
+    markers: markersFor(list), noLog: isNormalized(chart),
+  });
+}
 const fileStem = metric => metric.replace(/[^\w.-]+/g, "-").replace(/^-+|-+$/g, "") || "chart";
 function download(blob, name) {
   const link = el("a");
@@ -1398,13 +1825,24 @@ function toPDF(scene) {
   file += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`;
   return Uint8Array.from(file, c => c.charCodeAt(0));
 }
-function toCSV(chart) {
+async function toCSV(chart) {
   const quote = v => /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
-  const aggregated = seriesFor(chart.metric).some(s => s.std);
-  const rows = [aggregated ? "experiment,step,mean,std,seeds" : "experiment,step,value"];
-  for (const s of seriesFor(chart.metric)) {
+  // An overlay's CSV has real values, never normalized ones, and a metric column.
+  const overlay = chart.def.kind === "overlay";
+  const list = overlay ? linesFor({ def: { ...chart.def, normalize: false } }) : linesFor(chart);
+  const aggregated = list.some(s => s.std);
+  const head = aggregated ? "step,mean,std,seeds" : "step,value";
+  const rows = [(overlay ? "experiment,metric," : "experiment,") + head];
+  for (const line of list) {
+    let s = line;
+    const exp = s.members.length === 1 ? s.members[0] : null;
+    if (exp?.seriesSize !== undefined && !axisMetric()) {
+      const rows = await exactRows(exp, s.metric ?? chart.def.metric);
+      s = { ...s, steps: rows.step, ys: smoothed(rows.y) };
+    }
     for (let i = 0; i < s.ys.length; i++) {
-      const cells = [quote(s.label), s.steps[i], s.ys[i]];
+      const cells = overlay ? [quote(s.runLabel), quote(s.metric)] : [quote(s.label)];
+      cells.push(s.steps[i], s.ys[i]);
       if (aggregated) cells.push(s.std ? s.std[i] : 0, s.n ? s.n[i] : 1);
       rows.push(cells.join(","));
     }
@@ -1418,9 +1856,11 @@ const latexEscape = text => String(text).replace(/[\\{}$&#%_^~]/g, c => ({
 // thinned because pdflatex runs out of memory on long coordinate lists.
 function toLatex(chart) {
   const LATEX_COLUMNS = 150;
-  const list = seriesFor(chart.metric);
-  const flags = flagsFor(chart.metric);
+  const list = linesFor(chart);
+  const flags = flagsForChart(chart);
   const { x0, x1, usable } = plotRange(list, flags);
+  const colorIndex = s => (s.colorIndex ?? s.slot) % SLOTS;
+  const dashName = dash => !dash.length ? "" : dash.length > 2 ? ", dashdotted" : dash[0] <= 2 ? ", densely dotted" : ", densely dashed";
   const num = v => Number(v.toPrecision(6));
   const coords = pts => pts.map(([x, y]) => `(${num(x)},${y === null ? "nan" : num(y)})`).join(" ");
   const out = [
@@ -1428,27 +1868,28 @@ function toLatex(chart) {
     "\\begin{figure}[t]",
     "  \\centering",
   ];
-  const used = [...new Set(list.map(s => s.slot % SLOTS))];
+  const markers = markersFor(list).filter(m => m.x >= x0 && m.x <= x1);
+  const used = [...new Set(list.map(colorIndex).concat(markers.filter(m => !m.neutral).map(m => m.colorIndex % SLOTS)))];
   for (const slot of used) out.push(`  \\definecolor{alag${slot + 1}}{HTML}{${PAPER.series[slot].slice(1).toUpperCase()}}`);
   out.push("  \\begin{tikzpicture}", "    \\begin{axis}[");
   const options = [
     "width=\\linewidth", "height=0.62\\linewidth",
-    `xlabel={${state.xaxis === "time" ? "Time (s)" : "Step"}}`, `ylabel={${latexEscape(chart.metric)}}`,
+    `xlabel={${state.xaxis === "time" ? "Time (s)" : latexEscape(xTitle())}}`, `ylabel={${latexEscape(chart.metric)}}`,
     "grid=major", "grid style={gray!20}", "unbounded coords=jump", "no markers",
     "legend style={at={(0.5,1.03)},anchor=south,legend columns=-1,draw=none,font=\\footnotesize,/tikz/every even column/.append style={column sep=6pt}}",
   ];
-  if (state.logy) options.push("ymode=log");
+  if (state.logy && !isNormalized(chart)) options.push("ymode=log");
   if (state.zoom) options.push(`xmin=${num(x0)}`, `xmax=${num(x1)}`);
   out.push(options.map(option => "      " + option).join(",\n"), "    ]");
   for (const s of list) {
-    const color = "alag" + (s.slot % SLOTS + 1);
+    const color = "alag" + (colorIndex(s) + 1);
     const shown = pick(s.xs, s.ys, x0, x1, LATEX_COLUMNS, usable);
     if (s.lo) {
       const kept = shown.filter(i => i >= 0 && usable(s.lo[i]));
       const band = kept.map(i => [s.xs[i], s.hi[i]]).concat(kept.slice().reverse().map(i => [s.xs[i], s.lo[i]]));
       out.push(`    \\addplot[draw=none, fill=${color}, fill opacity=0.18, forget plot] coordinates {${coords(band)}};`);
     }
-    const dash = [", ", ", densely dashed", ", densely dotted"][Math.floor(s.slot / SLOTS) % 3].replace(/^, $/, "");
+    const dash = dashName(s.dash ?? dashOf(s.slot));
     const pts = shown.map(i => i < 0 ? [s.xs[0], null] : [s.xs[i], s.ys[i]]);
     out.push(`    \\addplot[${color}, thick${dash}] coordinates {${coords(pts)}};`);
     if (list.length > 1) out.push(`    \\addlegendentry{${latexEscape(s.label)}}`);
@@ -1456,7 +1897,17 @@ function toLatex(chart) {
   for (const flag of flags) {
     if (state.xaxis !== "step" || !usable(flag.value)) continue;
     out.push(`    \\addplot[black, densely dashed, forget plot] coordinates {(${num(x0)},${num(flag.value)}) (${num(flag.step)},${num(flag.value)})};`);
-    out.push(`    \\node[font=\\scriptsize, anchor=south west] at (axis cs:${num(flag.step)},${num(flag.value)}) {${latexEscape(flagText(flag))}};`);
+    out.push(`    \\node[font=\\scriptsize, anchor=south west] at (axis cs:${num(flag.step)},${num(flag.value)}) {${latexEscape(flag.label ?? flagText(flag))}};`);
+  }
+  // Event lines, drawn across the whole height with their names at the top.
+  for (const m of markers) {
+    const color = m.neutral ? "black!60" : "alag" + (m.colorIndex % SLOTS + 1);
+    if (m.kind === "checkpoint") {
+      out.push(`    \\draw[${color}, thick] ({axis cs:${num(m.x)},1}|-{rel axis cs:0,0}) -- ++(0,4pt);`);
+      continue;
+    }
+    const style = m.kind === "resume" ? "gray, thin" : color + ", densely dashed";
+    out.push(`    \\draw[${style}] ({axis cs:${num(m.x)},1}|-{rel axis cs:0,0}) -- ({axis cs:${num(m.x)},1}|-{rel axis cs:0,1}) node[pos=1, anchor=north west, font=\\scriptsize, inner sep=1pt, text=black!70] {${latexEscape(m.name)}};`);
   }
   const label = fileStem(chart.metric).toLowerCase();
   out.push("    \\end{axis}", "  \\end{tikzpicture}",
@@ -1485,54 +1936,358 @@ const EXPORTS = {
     canvas.toBlob(blob => download(blob, fileStem(chart.metric) + ".png"));
   },
   PDF: chart => download(new Blob([toPDF(paperScene(chart))], { type: "application/pdf" }), fileStem(chart.metric) + ".pdf"),
-  CSV: chart => download(new Blob([toCSV(chart)], { type: "text/csv" }), fileStem(chart.metric) + ".csv"),
+  CSV: async chart => download(new Blob([await toCSV(chart)], { type: "text/csv" }), fileStem(chart.metric) + ".csv"),
   LaTeX: showLatex,
 };
 
+// A search list of metrics with checkboxes, for creating or editing an overlay.
+function makeOverlayPicker(chart) {
+  const box = el("div", "picker");
+  box.hidden = true;
+  chart.openPicker = () => {
+    if (!box.hidden) { box.hidden = true; return; }
+    const editing = chart.def.kind === "overlay";
+    const chosen = new Set(editing ? chart.def.metrics : [chart.def.metric]);
+    const all = [...new Set(selectedExperiments().flatMap(({ exp }) => [...exp.series.keys()]))].sort();
+    const search = el("input");
+    search.type = "search";
+    search.placeholder = "Search metrics";
+    search.setAttribute("aria-label", "Search metrics");
+    const choices = el("div", "choices");
+    const name = el("input");
+    name.type = "text";
+    name.value = editing ? chart.def.name : chart.def.metric + " +";
+    name.setAttribute("aria-label", "Overlay name");
+    const save = el("button", "", editing ? "Save" : "Create overlay");
+    const note = el("span", "hint");
+    const update = () => {
+      save.disabled = chosen.size < 2 || !name.value.trim();
+      note.textContent = chosen.size < 2 ? "Pick at least two metrics." : chosen.size + " metrics";
+    };
+    const list = () => {
+      const match = chartMatcher(search.value);
+      choices.replaceChildren(...all.filter(m => chosen.has(m) || match(m)).map(metric => {
+        const row = el("label");
+        const input = el("input");
+        input.type = "checkbox";
+        input.checked = chosen.has(metric);
+        input.onchange = () => { if (input.checked) chosen.add(metric); else chosen.delete(metric); update(); };
+        row.append(input, document.createTextNode(metric));
+        return row;
+      }));
+    };
+    search.oninput = list;
+    name.oninput = update;
+    const cancel = el("button", "link", "Cancel");
+    cancel.onclick = () => { box.hidden = true; };
+    save.onclick = () => {
+      box.hidden = true;
+      const metrics = all.filter(m => chosen.has(m)).concat([...chosen].filter(m => !all.includes(m)));
+      saveOverlay(name.value.trim(), metrics, editing ? chart.def.normalize : false, editing ? chart.def.name : null);
+    };
+    const actions = el("div", "actions");
+    actions.append(el("span", "", "Name"), name, save, cancel, note);
+    box.replaceChildren(search, choices, actions);
+    list(); update();
+    box.hidden = false;
+    search.focus();
+  };
+  return box;
+}
+function saveOverlay(name, metrics, normalize, replacing) {
+  changeLayout(layout => {
+    layout.overlays = layout.overlays.filter(o => o.name !== name && o.name !== replacing);
+    layout.overlays.push({ name, metrics, normalize: !!normalize });
+    if (replacing && replacing !== name) {
+      for (const field of ["pinned", "hidden"]) layout[field] = layout[field].map(n => n === replacing ? name : n);
+      for (const view of layout.views) view.charts = view.charts.map(n => n === replacing ? name : n);
+    }
+  });
+}
+function changeOverlay(name, change) {
+  changeLayout(layout => {
+    for (const overlay of layout.overlays) if (overlay.name === name) change(overlay);
+  });
+}
+const chartName = def => def.kind === "overlay" ? def.name : def.metric;
+const chartKey = def => (def.kind === "overlay" ? "o:" : "m:") + chartName(def);
+function makeChart(def) {
+  const card = el("section", "chart");
+  const head = el("div", "charthead");
+  const pick = el("input", "pick");
+  pick.type = "checkbox";
+  pick.setAttribute("aria-label", "Select " + chartName(def));
+  const title = el("h3", "", chartName(def));
+  head.append(pick, title);
+  const tools = el("div", "tools");
+  const canvas = el("canvas");
+  canvas.setAttribute("role", "img");
+  const chart = { def, key: chartKey(def), metric: chartName(def), card, canvas, pick, title, tools,
+    flagList: el("div", "flaglist"), styleKey: el("div", "stylekey") };
+  const form = makeFlagForm(chart);
+  const sectionForm = makeSectionForm(chart);
+  const picker = makeOverlayPicker(chart);
+  chart.flagForm = form;
+  pick.onchange = () => togglePick(chart.key, pick.checked);
+  card.onclick = event => {
+    if (!state.selecting || event.target === pick) return;
+    event.preventDefault();
+    togglePick(chart.key);
+  };
+  head.append(tools);
+  card.append(head, chart.styleKey, form, sectionForm, picker, canvas, chart.flagList);
+  setTools(chart);
+
+  const local = event => event.clientX - canvas.getBoundingClientRect().left;
+  canvas.onpointerdown = event => {
+    if (state.selecting) return;
+    canvas.setPointerCapture(event.pointerId);
+    chart.drag = { from: local(event), to: local(event) };
+  };
+  canvas.onpointermove = event => {
+    if (state.selecting) return;
+    if (chart.drag) { chart.drag.to = local(event); $("tip").style.display = "none"; chart.hoverX = undefined; drawChart(chart); }
+    else showTip(chart, event);
+  };
+  canvas.onpointerup = event => {
+    const drag = chart.drag;
+    chart.drag = undefined;
+    const scene = chart.scene;
+    if (drag && scene && Math.abs(drag.to - drag.from) > 6) {
+      const a = scene.invertX(Math.max(scene.plot.l, Math.min(drag.from, drag.to)));
+      const b = scene.invertX(Math.min(scene.plot.r, Math.max(drag.from, drag.to)));
+      setZoom([a, b]);
+    } else {
+      if (drag && scene && !form.hidden && state.xaxis === "step") {
+        chart.fillFlag(scene.invertX(drag.to), scene.invertY(event.clientY - canvas.getBoundingClientRect().top));
+      }
+      drawChart(chart);
+    }
+  };
+  canvas.onpointerleave = () => hideTip(chart);
+  canvas.ondblclick = () => { if (!state.selecting) setZoom(null); };
+  return chart;
+}
+// The buttons in a chart's corner. Rebuilt when the chart's definition or pins change.
+function setTools(chart) {
+  const def = chart.def, name = chartName(def), tools = chart.tools;
+  const signature = JSON.stringify([def, isPinned(name), isHidden(name)]);
+  if (tools.dataset.signature === signature) return;
+  tools.dataset.signature = signature;
+  tools.replaceChildren();
+  const tool = (label, action, title) => {
+    const button = el("button", "tool", label);
+    button.onclick = event => { event.stopPropagation(); action(); };
+    if (title) button.title = title;
+    tools.append(button);
+    return button;
+  };
+  const overlay = def.kind === "overlay";
+  chart.canvas.setAttribute("aria-label", (overlay ? "Line chart of " + def.metrics.join(", ") : "Line chart of " + name) + ". The Results tab lists the latest values.");
+  if (!READONLY) {
+    tool(isPinned(name) ? "Unpin" : "Pin", () => togglePin(name));
+    if (overlay) {
+      tool("Edit", chart.openPicker, "Add or remove metrics");
+      const normalize = tool("Normalize", () => changeOverlay(def.name, o => { o.normalize = !o.normalize; }), "Scale each line to 0–1 so metrics of different size can be compared");
+      normalize.setAttribute("aria-pressed", !!def.normalize);
+      tool("Delete", () => changeLayout(layout => { layout.overlays = layout.overlays.filter(o => o.name !== def.name); }), "Delete this overlay. Its metrics keep their own charts.");
+    } else {
+      tool("Section", chart.toggleSection);
+      tool("Flag", () => { chart.flagForm.hidden = !chart.flagForm.hidden; });
+      tool("Overlay", chart.openPicker, "Draw other metrics on this chart");
+    }
+    tool(isHidden(name) ? "Unhide" : "Hide", () => toggleIn("hidden", name));
+  }
+  for (const kind of Object.keys(EXPORTS)) tool(kind, () => EXPORTS[kind](chart));
+}
+function drawAll() { for (const chart of charts.values()) drawChart(chart); }
+
+/* ---------- select mode ---------- */
+function setSelecting(on) {
+  state.selecting = on;
+  if (!on) state.picked.clear();
+  $("select").setAttribute("aria-pressed", on);
+  for (const chart of charts.values()) syncPick(chart);
+  updatePickbar();
+}
+function syncPick(chart) {
+  chart.pick.hidden = !state.selecting;
+  chart.pick.checked = state.picked.has(chart.key);
+  chart.card.classList.toggle("picking", state.selecting);
+  chart.card.classList.toggle("picked", state.selecting && state.picked.has(chart.key));
+}
+function togglePick(key, on) {
+  const pick = on ?? !state.picked.has(key);
+  if (pick) state.picked.add(key); else state.picked.delete(key);
+  const chart = charts.get(key);
+  if (chart) syncPick(chart);
+  updatePickbar();
+}
+function updatePickbar() {
+  const bar = $("pickbar");
+  bar.hidden = !state.selecting || state.tab !== "charts";
+  if (bar.hidden) return;
+  const picked = [...state.picked].filter(key => charts.has(key)).map(key => charts.get(key));
+  const names = picked.map(chart => chartName(chart.def));
+  const metrics = picked.filter(chart => chart.def.kind !== "overlay").map(chart => chart.def.metric);
+  const allPinned = names.length && names.every(isPinned);
+  const allHidden = names.length && names.every(isHidden);
+  const name = el("input");
+  name.type = "text";
+  name.placeholder = "name";
+  name.setAttribute("aria-label", "Name for the overlay or view");
+  name.value = bar.querySelector("input")?.value ?? "";
+  const button = (label, action, enabled, title) => {
+    const b = el("button", "", label);
+    b.disabled = !enabled;
+    if (title) b.title = title;
+    b.onclick = action;
+    return b;
+  };
+  const every = (field, on) => changeLayout(layout => {
+    layout[field] = layout[field].filter(n => !names.includes(n));
+    if (on) layout[field].push(...names);
+  });
+  const done = () => setSelecting(false);
+  bar.replaceChildren(
+    el("strong", "", names.length === 1 ? "1 chart selected" : names.length + " charts selected"),
+    button(allPinned ? "Unpin" : "Pin", () => { every("pinned", !allPinned); done(); }, names.length),
+    button("Overlay", () => {
+      const label = name.value.trim() || metrics.join(" + ");
+      saveOverlay(label, metrics, false, null);
+      done();
+    }, metrics.length >= 2, "Draw the selected metrics on one chart, named by the box below or after the metrics"),
+    button(allHidden ? "Unhide" : "Hide", () => { every("hidden", !allHidden); done(); }, names.length),
+    el("span", "", "Name"), name,
+    button("Save as view", () => {
+      const label = name.value.trim();
+      changeLayout(layout => {
+        layout.views = layout.views.filter(v => v.name !== label);
+        layout.views.push({ name: label, charts: names });
+      });
+      done();
+      openView(label);
+    }, names.length, "Show only these charts, in this order, under the View menu"),
+    button("Done", done, true),
+  );
+  name.oninput = () => { bar.querySelector("button[title^='Show only']").disabled = !names.length || !name.value.trim(); };
+  name.oninput();
+}
+function openView(name) {
+  state.view = name;
+  save("alag.view", name);
+  renderCharts.signature = null;
+  render();
+}
+
+/* ---------- the Charts tab ---------- */
 function renderCharts() {
   const content = $("content");
-  const metrics = new Set();
   const list = selectedExperiments();
+  const metrics = new Set();
   for (const { exp } of list) for (const name of exp.series.keys()) metrics.add(name);
   const names = [...metrics].sort();
-  const sections = new Map();
-  for (const name of names) {
-    if (isPinned(name)) continue;
-    const section = sectionOf(name);
-    if (!sections.has(section)) sections.set(section, []);
-    sections.get(section).push(name);
-  }
-  const order = [...sections.keys()].sort((a, b) => !a - !b || a.localeCompare(b));   // "Other" goes last
-  const blocks = order.map(section => [section || "Other", sections.get(section)]);
-  const pinned = names.filter(isPinned);
-  if (pinned.length) blocks.unshift(["Pinned", pinned]);
-  const signature = JSON.stringify(blocks);
+  const overlays = byName("overlays").filter(o => o.metrics.some(m => metrics.has(m)));
+  const defs = new Map();   // chart name -> definition; an overlay wins over a metric of the same name
+  for (const metric of names) defs.set(metric, { kind: "metric", metric });
+  for (const o of overlays) defs.set(o.name, { kind: "overlay", name: o.name, metrics: o.metrics, normalize: !!o.normalize });
+  const match = chartMatcher(state.chartFilter);
+  const shown = name => match(name) || (defs.get(name)?.kind === "overlay" && defs.get(name).metrics.some(match));
 
-  if (signature !== renderCharts.signature || !content.querySelector(".charts")) {
+  const view = state.view ? byName("views").find(v => v.name === state.view) : null;
+  const blocks = [];   // [heading or null, section to pin or null, [chart names]]
+  let hidden = [];
+  if (view) {
+    blocks.push([null, null, view.charts.filter(n => defs.has(n) && shown(n))]);
+  } else {
+    hidden = [...defs.keys()].filter(isHidden);
+    const visible = n => !isHidden(n) || state.showHidden;
+    const used = new Set();
+    const take = n => { used.add(n); return n; };
+    const pinned = [...defs.keys()].filter(n => isPinned(n) && visible(n) && shown(n)).map(take);
+    if (pinned.length) blocks.push(["Pinned", null, pinned]);
+    const sections = new Map();
+    for (const name of names) {
+      if (used.has(name) || !visible(name) || !shown(name) || defs.get(name).kind !== "metric") continue;
+      const section = sectionOf(name);
+      if (!sections.has(section)) sections.set(section, []);
+      sections.get(section).push(name);
+    }
+    const order = [...sections.keys()].sort((a, b) => !a - !b || a.localeCompare(b));   // "Other" goes last
+    for (const section of order.filter(s => s && isSectionPinned(s))) blocks.push([section, section, sections.get(section)]);
+    const overlayNames = overlays.map(o => o.name).filter(n => !used.has(n) && visible(n) && shown(n));
+    if (overlayNames.length) blocks.push(["Overlays", null, overlayNames]);
+    for (const section of order.filter(s => !s || !isSectionPinned(s))) blocks.push([section || "Other", section || null, sections.get(section)]);
+    if (state.showHidden) for (const block of blocks) block[2] = block[2].filter(n => !isHidden(n));
+    if (state.showHidden && hidden.length) blocks.push(["Hidden", null, hidden.filter(shown)]);
+    $("sections").replaceChildren(...order.filter(Boolean).map(section => { const o = el("option"); o.value = section; return o; }));
+  }
+  const total = view ? view.charts.filter(n => defs.has(n)).length : defs.size - (state.showHidden ? 0 : hidden.length);
+  const count = blocks.reduce((n, block) => n + block[2].length, 0);
+  const signature = JSON.stringify([blocks, [...defs.values()], view?.name, hidden.length, state.showHidden, state.chartFilter,
+    blocks.map(b => b[1] && isSectionPinned(b[1])), list.length]);
+
+  if (signature !== renderCharts.signature || !content.querySelector(".charts, .empty")) {
     renderCharts.signature = signature;
     content.replaceChildren();
-    if (!names.length) {
+    if (view) {
+      const line = el("div", "viewline");
+      const all = el("button", "link", "Show all charts");
+      all.onclick = () => openView(null);
+      line.append(el("strong", "", "View: " + view.name));
+      if (!READONLY) {
+        const remove = el("button", "link", "Delete view");
+        remove.onclick = () => { changeLayout(layout => { layout.views = layout.views.filter(v => v.name !== view.name); }); openView(null); };
+        line.append(remove);
+      }
+      line.append(all);
+      content.append(line);
+    }
+    if (!defs.size) {
       content.append(el("div", "empty", list.length ? "No scalars logged yet." : "Select experiments on the left to compare them."));
       charts.clear();
+      updatePickbar();
       return;
     }
-    $("sections").replaceChildren(...order.filter(Boolean).map(section => {
-      const option = el("option");
-      option.value = section;
-      return option;
-    }));
-    for (const [heading, members] of blocks) {
-      if (blocks.length > 1 || heading !== "Other") content.append(el("h2", "", heading));
+    if (state.chartFilter.trim()) content.append(el("div", "count", count + " of " + total + " charts match “" + state.chartFilter.trim() + "”"));
+    if (!count) content.append(el("div", "empty", state.chartFilter.trim() ? "No charts match the filter." : "This view has no charts for the selected runs."));
+    const plainOther = blocks.length === 1 && blocks[0][0] === "Other";
+    const keep = new Set();
+    for (const [heading, section, members] of blocks) {
+      if (!members.length) continue;
+      if (heading && !plainOther) {
+        const h = el("h2", "sectionhead", heading);
+        if (section && !READONLY) {
+          const pinned = isSectionPinned(section);
+          const button = el("button", "link", pinned ? "Unpin section" : "Pin section");
+          button.onclick = () => toggleIn("pinned_sections", section);
+          h.append(button);
+        }
+        content.append(h);
+      }
       const grid = el("div", "charts");
       for (const name of members) {
-        const chart = charts.get(name) ?? makeChart(name);
-        charts.set(name, chart);
-        if (chart.pinTool) chart.pinTool.textContent = isPinned(name) ? "Unpin" : "Pin";
+        const def = defs.get(name);
+        const key = chartKey(def);
+        let chart = charts.get(key);
+        if (!chart) charts.set(key, chart = makeChart(def));
+        if (JSON.stringify(chart.def) !== JSON.stringify(def)) { chart.def = def; chart.drawKey = null; }
+        setTools(chart);
+        syncPick(chart);
+        keep.add(key);
         grid.append(chart.card);
       }
       content.append(grid);
     }
-    for (const name of [...charts.keys()]) if (!metrics.has(name)) charts.delete(name);
+    if (!view && hidden.length) {
+      const line = el("div", "hiddenline");
+      const toggle = el("button", "link", state.showHidden ? "Hide them" : "Show");
+      toggle.onclick = () => { state.showHidden = !state.showHidden; render(); };
+      line.append(document.createTextNode((hidden.length === 1 ? "1 hidden chart" : hidden.length + " hidden charts") + " · "), toggle);
+      content.append(line);
+    }
+    for (const key of [...charts.keys()]) if (!keep.has(key)) { charts.delete(key); state.picked.delete(key); }
+    updatePickbar();
   }
   drawAll();
 }
@@ -1670,9 +2425,11 @@ function renderTable() {
   const items = displayItems();
   let metrics = [...new Set(list.flatMap(({ exp }) => [...exp.series.keys()]))].sort();
   if (!state.resultsSystem) metrics = metrics.filter(m => !m.startsWith("system/"));
+  // A merged row shows the settings its runs share.
   const configs = items.map(item => {
-    const flat = flatten(item.members[0].config ?? {}, "", {});
-    if (item.members.length > 1) for (const key of Object.keys(flat)) if (SEED_KEY.test(key)) delete flat[key];
+    const flats = item.members.map(exp => flatten(exp.config ?? {}, "", {}));
+    const flat = { ...flats[0] };
+    for (const key of Object.keys(flat)) if (flats.some(other => other[key] !== flat[key])) delete flat[key];
     return flat;
   });
   const keys = [...new Set(configs.flatMap(c => Object.keys(c)))].filter(Boolean).sort();
@@ -1703,8 +2460,17 @@ function renderTable() {
     });
   }
   const base = baseIndex >= 0 ? rows.find(row => row.item.id === state.baseline) : null;
+  // The best value of each metric column is bold.
+  columns.forEach((column, col) => {
+    if (!column.goal || rows.length < 2) return;
+    const values = rows.map(row => row.cells[col].value).filter(v => Number.isFinite(v));
+    if (values.length < 2) return;
+    const best = column.goal === "min" ? Math.min(...values) : Math.max(...values);
+    for (const row of rows) if (row.cells[col].value === best) row.cells[col].best = true;
+  });
+  const layout = gridLayout("table", columns.length, rows.length);
 
-  const signature = JSON.stringify([rows.map(r => [r.item.id, r.item.label, r.cells.map(c => c.text)]), columns.map(c => c.title), state.baseline, sort, state.resultsSystem]);
+  const signature = JSON.stringify([rows.map(r => [r.item.id, r.item.label, r.cells.map(c => c.text)]), columns.map(c => c.title), state.baseline, sort, state.resultsSystem, layout]);
   if (signature === signatures.table) return;
   signatures.table = signature;
   const focused = document.activeElement?.dataset?.focus;
@@ -1738,13 +2504,25 @@ function renderTable() {
     };
     return button;
   };
-  const header = ["Run", ...columns.map(c => c.title)];
-  const body = rows.map(r => [r.item.label, ...r.cells.map(c => c.text)]);
-  head.append(baseLabel, system,
-    copy("Copy Markdown", () => [header, header.map(() => "---"), ...body].map(r => "| " + r.map(c => String(c).replace(/\|/g, "\\|")).join(" | ") + " |").join("\n") + "\n"),
+  // Copies follow the layout on screen; Cards copy like Tall. Best values are bold.
+  const copied = () => {
+    const matrix = [["Run", ...columns.map(c => c.title)], ...rows.map(r => [r.item.label, ...r.cells.map(c => c.best ? { bold: c.text } : c.text)])];
+    return layout === "wide" ? matrix : transpose(matrix);
+  };
+  const plain = c => typeof c === "object" ? c.bold : String(c);
+  head.append(baseLabel, system, layoutSwitch("table", columns.length, rows.length),
+    copy("Copy Markdown", () => {
+      const [header, ...body] = copied();
+      const md = c => (typeof c === "object" ? "**" + c.bold + "**" : String(c)).replace(/\|/g, "\\|");
+      return [header, header.map(() => "---"), ...body].map(r => "| " + r.map(md).join(" | ") + " |").join("\n") + "\n";
+    }),
     copy("Copy LaTeX", () => {
-      const esc = text => latexEscape(text).replace(/±/g, "$\\pm$");
-      return ["\\begin{tabular}{l" + "r".repeat(columns.length) + "}", "\\toprule", header.map(esc).join(" & ") + " \\\\", "\\midrule",
+      const [header, ...body] = copied();
+      const esc = c => {
+        const text = latexEscape(plain(c)).replace(/±/g, "$\\pm$");
+        return typeof c === "object" ? "\\textbf{" + text + "}" : text;
+      };
+      return ["\\begin{tabular}{l" + "r".repeat(header.length - 1) + "}", "\\toprule", header.map(esc).join(" & ") + " \\\\", "\\midrule",
         ...body.map(r => r.map(esc).join(" & ") + " \\\\"), "\\bottomrule", "\\end{tabular}", ""].join("\n");
     }),
     status);
@@ -1754,52 +2532,143 @@ function renderTable() {
     return;
   }
 
-  const table = el("table", "hyper");
-  const titles = el("tr");
-  titles.append(el("th", "", "Run"));
-  columns.forEach((column, col) => {
-    const th = el("th", column.setting ? "varies" : "");
-    th.scope = "col";
+  const fieldHead = col => {
+    const column = columns[col];
     const sorted = sort?.col === col;
-    if (sorted) th.setAttribute("aria-sort", sort.dir > 0 ? "ascending" : "descending");
     const button = el("button", "sort", column.title + (column.goal ? (column.goal === "min" ? " ↓" : " ↑") : "") + (sorted ? (sort.dir > 0 ? " ▲" : " ▼") : ""));
-    button.title = column.goal ? (column.goal === "min" ? "Lower is better" : "Higher is better") : "";
+    button.title = (column.goal ? (column.goal === "min" ? "Lower is better. " : "Higher is better. ") : "") + "Sort the runs by this.";
     button.dataset.focus = "rsort:" + col;
     button.onclick = () => { state.sort.results = { col, dir: sorted ? -sort.dir : 1 }; renderTable(); };
-    th.append(button);
-    titles.append(th);
+    return button;
+  };
+  const runHead = r => {
+    const span = el("span");
+    span.append(lineKey(rows[r].item.slot), document.createTextNode(rows[r].item.label + (rows[r] === base ? " (baseline)" : "")));
+    return span;
+  };
+  const cell = (r, col) => {
+    const row = rows[r], c = row.cells[col], column = columns[col];
+    const out = { text: c.text, cls: (row === base ? "base" : "") + (c.best ? " best" : ""), title: c.step !== undefined ? "step " + fmtStep(c.step) + (c.best ? ", best of these runs" : "") : undefined };
+    const reference = base?.cells[col];
+    if (base && row !== base && column.metric && c.value !== undefined && reference?.value !== undefined) {
+      const delta = c.value - reference.value;
+      const better = column.goal && delta !== 0 ? (column.goal === "min") === (delta < 0) : null;
+      const mark = el("span", "delta" + (better === null ? "" : better ? " better" : " worse"), (delta > 0 ? "+" : "") + fmt(delta));
+      mark.title = better === null ? "difference from the baseline" : better ? "better than the baseline" : "worse than the baseline";
+      out.extra = mark;
+    }
+    return out;
+  };
+  const wrap = drawGrid(layout, {
+    corner: "Run", runs: rows.length, fields: columns.length, runHead, fieldHead, cell,
+    fieldTitle: col => columns[col].title, fieldClass: col => columns[col].setting ? "varies" : "",
   });
-  const thead = el("thead");
-  thead.append(titles);
-  const tbody = el("tbody");
-  for (const row of rows) {
-    const tr = el("tr");
-    const name = el("td");
-    name.append(lineKey(row.item.slot), document.createTextNode(row.item.label + (row === base ? " (baseline)" : "")));
-    tr.append(name);
-    row.cells.forEach((cell, col) => {
-      const td = el("td", "num" + (row === base ? " base" : ""), cell.text);
-      if (cell.step !== undefined) td.title = "step " + fmtStep(cell.step);
-      const column = columns[col];
-      const reference = base?.cells[col];
-      if (base && row !== base && column.metric && cell.value !== undefined && reference?.value !== undefined) {
-        const delta = cell.value - reference.value;
-        const better = column.goal && delta !== 0 ? (column.goal === "min") === (delta < 0) : null;
-        const mark = el("span", "delta" + (better === null ? "" : better ? " better" : " worse"), (delta > 0 ? "+" : "") + fmt(delta));
-        mark.title = better === null ? "difference from the baseline" : better ? "better than the baseline" : "worse than the baseline";
-        td.append(mark);
-      }
-      tr.append(td);
-    });
-    tbody.append(tr);
-  }
-  table.append(thead, tbody);
-  const wrap = el("div", "tablewrap");
-  wrap.append(table);
   content.append(wrap);
   wrap.scrollLeft = scrollX;
   if (focused) content.querySelector(`[data-focus="${CSS.escape(focused)}"]`)?.focus();
 }
+
+/* ---------- table layouts: Wide, Tall and Cards ---------- */
+// Until a layout is picked, Tall when there are more fields than runs.
+const gridLayout = (kind, fields, runs) => state.tableLayout[kind] ?? (fields > runs ? "tall" : "wide");
+function layoutSwitch(kind, fields, runs) {
+  const current = gridLayout(kind, fields, runs);
+  const box = el("span", "segment");
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", "Layout");
+  for (const [value, label, title] of [["wide", "Wide", "A row per run"], ["tall", "Tall", "A column per run"], ["cards", "Cards", "A small table per run"]]) {
+    const button = el("button", "", label);
+    button.title = title;
+    button.dataset.focus = "layout:" + value;
+    button.setAttribute("aria-pressed", current === value);
+    button.onclick = () => {
+      state.tableLayout[kind] = value;
+      save("alag.layout." + kind, value);
+      signatures[kind] = null;
+      render();
+    };
+    box.append(button);
+  }
+  const label = el("span", "control", "Layout ");
+  label.append(box);
+  return label;
+}
+// spec: corner title, runHead(r) and fieldHead(f) give header nodes,
+// fieldTitle(f) plain text, cell(r, f) gives {text, title, cls, extra}.
+function drawGrid(layout, spec) {
+  const td = c => {
+    const cell = el("td", "num" + (c.cls ? " " + c.cls : ""), c.text);
+    if (c.title) cell.title = c.title;
+    if (c.extra) cell.append(c.extra);
+    return cell;
+  };
+  const runs = [...Array(spec.runs).keys()], fields = [...Array(spec.fields).keys()];
+  if (layout === "cards") {
+    const box = el("div", "gridcards");
+    for (const r of runs) {
+      const card = el("section", "gridcard" + (spec.runClass?.(r) ? " " + spec.runClass(r) : ""));
+      const title = el("h3");
+      title.append(spec.runHead(r));
+      const table = el("table", "hyper");
+      const body = el("tbody");
+      for (const f of fields) {
+        const tr = el("tr");
+        const th = el("th", spec.fieldClass?.(f) ?? "", spec.fieldTitle(f));
+        th.scope = "row";
+        tr.append(th, td(spec.cell(r, f)));
+        body.append(tr);
+      }
+      table.append(body);
+      card.append(title, table);
+      box.append(card);
+    }
+    return box;
+  }
+  const table = el("table", "hyper" + (layout === "tall" ? " tall" : ""));
+  const head = el("tr"), body = el("tbody");
+  const corner = el("th", "", layout === "tall" ? "" : spec.corner);
+  head.append(corner);
+  if (layout === "tall") {
+    for (const r of runs) {
+      const th = el("th", "runhead");
+      th.scope = "col";
+      th.append(spec.runHead(r));
+      head.append(th);
+    }
+    for (const f of fields) {
+      const tr = el("tr");
+      const th = el("th", spec.fieldClass?.(f) ?? "");
+      th.scope = "row";
+      th.append(spec.fieldHead(f));
+      tr.append(th);
+      for (const r of runs) tr.append(td(spec.cell(r, f)));
+      body.append(tr);
+    }
+  } else {
+    for (const f of fields) {
+      const th = el("th", spec.fieldClass?.(f) ?? "");
+      th.scope = "col";
+      th.append(spec.fieldHead(f));
+      head.append(th);
+    }
+    for (const r of runs) {
+      const tr = el("tr");
+      const name = el("td");
+      name.append(spec.runHead(r));
+      tr.append(name);
+      for (const f of fields) tr.append(td(spec.cell(r, f)));
+      body.append(tr);
+    }
+  }
+  const thead = el("thead");
+  thead.append(head);
+  table.append(thead, body);
+  const wrap = el("div", "tablewrap");
+  wrap.append(table);
+  return wrap;
+}
+// Copies follow the layout: Tall and Cards copy with runs as columns.
+const transpose = matrix => matrix[0].map((_, i) => matrix.map(row => row[i]));
 
 /* ---------- hyperparameters ---------- */
 function compareCells(a, b) {
@@ -1825,7 +2694,8 @@ function renderCompare(kind, title, rows, emptyText, after) {
   }
 
   // Polling redraws often during training, and rebuilding would lose the scroll position.
-  const signature = JSON.stringify([rows.map(row => [row.exp.id, row.slot, row.config]), columns, sort, state.diffOnly[kind], after?.signature]);
+  const layout = gridLayout(kind, columns.length, rows.length);
+  const signature = JSON.stringify([rows.map(row => [row.exp.id, row.slot, row.config]), columns, sort, state.diffOnly[kind], after?.signature, layout]);
   if (signature === signatures[kind]) return;
   signatures[kind] = signature;
 
@@ -1854,46 +2724,36 @@ function renderCompare(kind, title, rows, emptyText, after) {
     render();
   };
   filter.append(only, document.createTextNode("Only what differs"));
-  head.append(filter);
+  head.append(filter, layoutSwitch(kind, columns.length, rows.length));
   content.append(head);
   if (!columns.length) {
     content.append(el("div", "empty", "Everything is the same in the selected experiments."));
   } else {
-    const table = el("table", "hyper");
-    const titles = el("tr");
-    titles.append(el("th", "", "Experiment"));
-    for (const key of columns) {
-      const th = el("th", varies.has(key) ? "varies" : "");
-      th.scope = "col";
+    const sortButton = key => {
       const sorted = sort?.key === key;
-      if (sorted) th.setAttribute("aria-sort", sort.direction > 0 ? "ascending" : "descending");
       const button = el("button", "sort", key + (sorted ? (sort.direction > 0 ? " ↑" : " ↓") : ""));
+      button.title = "Sort the runs by " + key;
       button.dataset.focus = "sort:" + key;
       button.onclick = () => {
         state.sort[kind] = { key, direction: sorted ? -sort.direction : 1 };
         render();
       };
-      th.append(button);
-      titles.append(th);
-    }
-    const thead = el("thead");
-    thead.append(titles);
-    const body = el("tbody");
-    for (const { exp, slot, config } of rows) {
-      const tr = el("tr");
-      const name = el("td");
-      name.append(lineKey(slot), document.createTextNode(labelOf(exp)));
-      tr.append(name);
-      for (const key of columns) {
-        const cell = el("td", "num", config[key] ?? "–");
-        if (config[key] !== undefined) cell.title = config[key];
-        tr.append(cell);
-      }
-      body.append(tr);
-    }
-    table.append(thead, body);
-    const wrap = el("div", "tablewrap");
-    wrap.append(table);
+      return button;
+    };
+    const runHead = r => {
+      const span = el("span");
+      span.append(lineKey(rows[r].slot), document.createTextNode(labelOf(rows[r].exp)));
+      return span;
+    };
+    const wrap = drawGrid(layout, {
+      corner: "Experiment", runs: rows.length, fields: columns.length, runHead,
+      fieldHead: f => sortButton(columns[f]), fieldTitle: f => columns[f],
+      fieldClass: f => varies.has(columns[f]) ? "varies" : "",
+      cell: (r, f) => {
+        const value = rows[r].config[columns[f]];
+        return { text: value ?? "–", title: value };
+      },
+    });
     content.append(wrap);
     wrap.scrollLeft = scrollX;
   }
@@ -2255,6 +3115,13 @@ function renderNotes() {
     content.append(el("div", "empty", "Select experiments on the left to add notes and tags."));
     return;
   }
+  if (!READONLY && list.length > 1) {
+    const bulk = el("div", "rowcontrols");
+    const button = el("button", "", "Archive the " + list.length + " selected runs");
+    button.onclick = () => setArchived(list.map(({ exp }) => exp), true);
+    bulk.append(button);
+    content.append(bulk);
+  }
   for (const { exp, slot } of list) {
     const card = el("section", "notecard");
     const title = el("h3");
@@ -2296,9 +3163,32 @@ function renderNotes() {
     tags.onchange = store;
     note.onchange = store;
     card.append(title, tagLabel, noteLabel);
-    if (!READONLY) card.append(makeTrashButton(exp));
+    if (!READONLY) {
+      const actions = makeTrashButton(exp);
+      const archive = el("button", "", isArchived(exp.id) ? "Unarchive" : "Archive");
+      archive.title = "Archived runs are hidden from this list, alag status and exports. Nothing is moved.";
+      archive.onclick = () => setArchived([exp], !isArchived(exp.id));
+      actions.prepend(archive);
+      card.append(actions);
+    }
     content.append(card);
   }
+}
+// Marks runs archived in their meta.json, read fresh first so a tag the job
+// just added isn't lost.
+async function setArchived(exps, archived) {
+  for (const exp of exps) {
+    const response = await request("/api/json?" + query(exp) + "&f=meta").catch(() => null);
+    const current = response?.ok ? await response.json().catch(() => ({})) : (state.meta.get(exp.id) ?? {});
+    const next = { ...current };
+    if (archived) next.archived = Date.now() / 1000;
+    else delete next.archived;
+    state.meta.set(exp.id, next);
+    await post("/api/meta?" + query(exp), next);
+    if (archived && !state.showArchived) setSelected(exp.id, false);
+  }
+  state.version++;
+  refresh();
 }
 
 // Moves a finished run to <logdir>/.trash. It takes two clicks, since a run can
@@ -2345,6 +3235,7 @@ function makeTrashButton(exp) {
 
 /* ---------- wiring ---------- */
 function render() {
+  syncControls();
   renderLegend();
   if (state.tab === "charts") renderCharts();
   else if (state.tab === "images") renderImages();
@@ -2358,29 +3249,86 @@ function render() {
 for (const button of document.querySelectorAll("#tabs button")) {
   button.onclick = () => {
     state.tab = button.dataset.tab;
+    state.version++;   // long runs show zoomed detail only on the Charts tab
     for (const other of document.querySelectorAll("#tabs button")) other.setAttribute("aria-selected", other === button);
     renderCharts.signature = null;
     for (const key of Object.keys(signatures)) signatures[key] = null;
     $("content").replaceChildren();
+    if (state.tab !== "charts") setSelecting(false);
     render();
     poll();
   };
 }
 $("filter").oninput = event => { state.filter = event.target.value; renderTree(); };
+const saveOptions = () => save("alag.options", { smooth: state.smooth, xaxis: state.xaxis, logy: state.logy, markers: state.markers, merge: state.merge });
 $("smooth").oninput = event => {
   state.smooth = +event.target.value;
   state.version++;
   $("smoothval").textContent = event.target.value;
+  saveOptions();
   drawAll();
 };
-$("xaxis").onchange = event => { state.xaxis = event.target.value; state.version++; setZoom(null); };
-$("aggregate").onchange = event => {
-  state.aggregate = event.target.checked;
-  if (state.aggregate) { state.xaxis = "step"; $("xaxis").value = "step"; }   // seeds line up by step, not by clock
-  $("xaxis").disabled = state.aggregate;
+$("xaxis").onchange = event => { state.xaxis = event.target.value; state.version++; saveOptions(); setZoom(null); };
+$("merge").onchange = event => {
+  state.merge = event.target.value;
+  if (merging()) state.xaxis = "step";   // merged runs line up by step, not by clock
   state.version++;
+  saveOptions();
+  setZoom(null);
   render();
 };
+$("showarchived").querySelector("input").onchange = event => {
+  state.showArchived = event.target.checked;
+  save("alag.showArchived", state.showArchived);
+  state.version++;
+  refresh();
+};
+$("chartfilter").value = state.chartFilter;
+$("chartfilter").oninput = event => {
+  state.chartFilter = event.target.value;
+  save("alag.chartFilter", state.chartFilter);
+  renderCharts.signature = null;
+  render();
+};
+addEventListener("keydown", event => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+  if (event.key === "/" && !typing && !$("chartfilter").hidden) { event.preventDefault(); $("chartfilter").focus(); }
+  if (event.key === "Escape" && state.selecting) setSelecting(false);
+});
+// Shows only the controls that apply to the open tab, and keeps menus that
+// depend on the selected runs up to date.
+function syncControls() {
+  for (const node of document.querySelectorAll("[data-tabs]")) node.hidden = !node.dataset.tabs.split(" ").includes(state.tab);
+  if (READONLY) $("select").hidden = true;
+  const merge = $("merge"), settings = varyingSettings();
+  if (state.merge.startsWith("key:") && !settings.includes(state.merge.slice(4))) settings.push(state.merge.slice(4));
+  const mergeOptions = [["off", "Off"], ["seeds", "Seeds"], ...settings.map(key => ["key:" + key, "By " + key])];
+  if (JSON.stringify(mergeOptions) !== merge.dataset.options) {
+    merge.dataset.options = JSON.stringify(mergeOptions);
+    merge.replaceChildren(...mergeOptions.map(([value, label]) => new Option(label, value)));
+  }
+  merge.value = state.merge;
+  const axis = $("xaxis"), candidates = axisCandidates();
+  if (axisMetric() && !candidates.includes(axisMetric())) candidates.push(axisMetric());
+  const axisOptions = JSON.stringify(candidates);
+  if (axisOptions !== axis.dataset.options) {
+    axis.dataset.options = axisOptions;
+    const metrics = el("optgroup");
+    metrics.label = "Metric";
+    metrics.append(...candidates.map(name => new Option(name, "m:" + name)));
+    axis.replaceChildren(new Option("Step", "step"), new Option("Time", "time"), ...(candidates.length ? [metrics] : []));
+  }
+  axis.value = state.xaxis;
+  axis.disabled = merging();
+  const views = byName("views");
+  $("viewlabel").hidden = $("viewlabel").hidden || !views.length;
+  const viewOptions = JSON.stringify(views.map(v => v.name));
+  if (viewOptions !== $("view").dataset.options) {
+    $("view").dataset.options = viewOptions;
+    $("view").replaceChildren(new Option("All charts", ""), ...views.map(v => new Option(v.name, v.name)));
+  }
+  $("view").value = views.some(v => v.name === state.view) ? state.view : "";
+}
 $("copy").onclick = async () => {
   const code = $("latexcode");
   try {
@@ -2392,20 +3340,38 @@ $("copy").onclick = async () => {
   }
 };
 $("closelatex").onclick = () => $("latex").close();
-$("logy").onchange = event => { state.logy = event.target.checked; drawAll(); };
-$("markers").onchange = event => { state.markers = event.target.checked; drawAll(); };
+$("logy").onchange = event => { state.logy = event.target.checked; saveOptions(); drawAll(); };
+$("view").onchange = event => { openView(event.target.value || null); };
+$("select").onclick = () => setSelecting(!state.selecting);
+$("eventsbtn").onclick = event => {
+  event.stopPropagation();
+  const menu = $("eventsmenu"), open = menu.hidden;
+  if (open) renderEventsMenu();
+  menu.hidden = !open;
+  $("eventsbtn").setAttribute("aria-expanded", open);
+};
+$("eventsmenu").onclick = event => event.stopPropagation();
+addEventListener("click", () => { if (!$("eventsmenu").hidden) { $("eventsmenu").hidden = true; $("eventsbtn").setAttribute("aria-expanded", false); } });
 $("closediff").onclick = () => $("diff").close();
 $("reset").onclick = () => setZoom(null);
 addEventListener("resize", drawAll);
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTheme(); state.version++; renderTree(); render(); });
 
+$("smooth").value = state.smooth;
+$("smoothval").textContent = state.smooth;
+$("logy").checked = state.logy;
 readTheme();
 render();
 poll();
 if (EXPORT) {
   $("exported").hidden = false;
   $("exported").textContent = "Read-only export, " + new Date(EXPORT.exported * 1000).toLocaleString();
-} else setInterval(poll, POLL_MS);
+} else {
+  listen();
+  let quiet = 0;
+  // A slow check even while connected, for ages and states that change with no file write.
+  setInterval(() => { if (!liveConnected || ++quiet % 5 === 0) poll(); }, POLL_MS);
+}
 </script>
 </body>
 </html>

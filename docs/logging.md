@@ -112,14 +112,29 @@ logger.flag("val/acc", above=0.9, by_step=2000)
 
 The viewer draws the target on the chart and says which experiments reached it, missed it, or haven't got there yet.
 
-## Sections and pins
+## Arranging charts
 
 ```python
-logger.section("validation", "val/loss", "bleu")   # show these under one heading
-logger.pin("val/loss")                              # keep this at the top
+logger.section("validation", "val/loss", "bleu")       # show these under one heading
+logger.pin("val/loss")                                  # keep this at the top
+logger.pin_section("validation")                        # keep this whole section at the top
+logger.hide("system/cpu_percent")                       # move this out of the way
+logger.overlay("loss", "train/loss", "val/loss")        # draw these on one chart
+logger.overlay("scales", "lr", "grad_norm", normalize=True)
+logger.view("paper", "val/loss", "val/acc", "loss")    # a saved view of these charts
 ```
 
-Both apply to the whole group, so they stay in place when you compare its experiments. You can also change them in the viewer.
+These apply to the whole group, so they stay in place when you compare its experiments. You can also change them in the viewer.
+
+## Archiving
+
+```python
+logger.archive()                          # hide this run in the viewer, alag status and exports
+alag.archive("logs/sweep/lr-*")           # several runs, by folder or pattern
+alag.unarchive("logs/sweep/lr-1e-3")
+```
+
+Nothing is moved or deleted: archiving sets a flag in the run's `meta.json`. `alag.archive` skips runs that are still running unless you pass `include_live=True`.
 
 ## System metrics
 
@@ -133,7 +148,9 @@ pip install 'alag[system]'
 logger = ALAG(group="my-group", experiment="my-experiment", system_metrics=True)
 ```
 
-Every 10 seconds, a background thread logs CPU use, system RAM and your process's RAM under `system/`. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
+Every 10 seconds, a background thread logs CPU use, system RAM, your process's RAM (`system/process_ram_gb`), and the RAM of your process together with its child processes, such as DataLoader workers (`system/process_tree_ram_gb`). On Linux, memory the processes share is counted once. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
+
+Whether or not system metrics are on, the run's highest RAM use is saved in `status.json` and the run record when it ends. A run that's killed after coming close to the machine's RAM is described as "likely out of memory".
 
 Each sample uses your latest training step. Before your first `logger.log`, or during a long step, several samples share a step, so set **X axis** to **Time** to read these charts.
 
@@ -141,7 +158,7 @@ Each sample uses your latest training step. Before your first `logger.log`, or d
 
 `logger.log` is built to stay out of your training loop. It only puts the values on an in-memory queue and returns. A background thread formats them and writes to disk about once a second.
 
-You can pass GPU tensors straight to `logger.log`. The background thread reads them, so your training loop doesn't wait for the GPU the way it does with `loss.item()`.
+You can pass GPU tensors straight to `logger.log`. The background thread reads them, so your training loop doesn't wait for the GPU the way it does with `loss.item()`. A one-element GPU tensor is copied first, without waiting, and a CPU one is read on the spot, so changing the tensor in place right after logging it can't change the logged value.
 
 On an RTX 3050 laptop GPU, a `logger.log` call with a GPU tensor took about 15 µs. A 6 ms training step was no slower with logging than without it, with or without system metrics. Any difference was smaller than the variation between runs.
 

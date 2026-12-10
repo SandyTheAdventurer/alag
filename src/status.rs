@@ -5,8 +5,9 @@
 //! up to "stalled" or "killed" is decided here, so the viewer, the export and
 //! `alag watch` all agree.
 
-use std::collections::BTreeMap;
 use std::fs;
+
+pub use crate::json::{parse, Json};
 use std::path::Path;
 
 /// The logger writes a heartbeat every 5 seconds. Six missed ones means the
@@ -16,183 +17,6 @@ pub const KILLED_AFTER: f64 = 30.0;
 /// or 20 of its usual gaps between calls if that's longer.
 const STALL_MIN: f64 = 600.0;
 const STALL_GAPS: f64 = 20.0;
-
-#[derive(Debug, Clone, PartialEq)]
-pub enum Json {
-    Null,
-    Bool(bool),
-    Num(f64),
-    Str(String),
-    List(Vec<Json>),
-    Obj(BTreeMap<String, Json>),
-}
-
-impl Json {
-    pub fn get(&self, key: &str) -> &Json {
-        static NULL: Json = Json::Null;
-        match self {
-            Json::Obj(map) => map.get(key).unwrap_or(&NULL),
-            _ => &NULL,
-        }
-    }
-    pub fn num(&self) -> Option<f64> {
-        match self {
-            Json::Num(n) => Some(*n),
-            _ => None,
-        }
-    }
-    pub fn str(&self) -> Option<&str> {
-        match self {
-            Json::Str(s) => Some(s),
-            _ => None,
-        }
-    }
-    pub fn is_null(&self) -> bool {
-        matches!(self, Json::Null)
-    }
-}
-
-/// A small JSON parser, enough for the files the logger writes.
-pub fn parse(text: &str) -> Option<Json> {
-    let mut parser = Parser { bytes: text.as_bytes(), at: 0 };
-    let value = parser.value()?;
-    parser.space();
-    (parser.at == parser.bytes.len()).then_some(value)
-}
-
-struct Parser<'a> {
-    bytes: &'a [u8],
-    at: usize,
-}
-
-impl Parser<'_> {
-    fn space(&mut self) {
-        while self.bytes.get(self.at).is_some_and(|b| b.is_ascii_whitespace()) {
-            self.at += 1;
-        }
-    }
-    fn eat(&mut self, word: &str) -> bool {
-        if self.bytes[self.at..].starts_with(word.as_bytes()) {
-            self.at += word.len();
-            true
-        } else {
-            false
-        }
-    }
-    fn value(&mut self) -> Option<Json> {
-        self.space();
-        match *self.bytes.get(self.at)? {
-            b'{' => {
-                self.at += 1;
-                let mut map = BTreeMap::new();
-                self.space();
-                if self.eat("}") {
-                    return Some(Json::Obj(map));
-                }
-                loop {
-                    self.space();
-                    let Json::Str(key) = self.string()? else { return None };
-                    self.space();
-                    if !self.eat(":") {
-                        return None;
-                    }
-                    map.insert(key, self.value()?);
-                    self.space();
-                    if self.eat("}") {
-                        return Some(Json::Obj(map));
-                    }
-                    if !self.eat(",") {
-                        return None;
-                    }
-                }
-            }
-            b'[' => {
-                self.at += 1;
-                let mut list = Vec::new();
-                self.space();
-                if self.eat("]") {
-                    return Some(Json::List(list));
-                }
-                loop {
-                    list.push(self.value()?);
-                    self.space();
-                    if self.eat("]") {
-                        return Some(Json::List(list));
-                    }
-                    if !self.eat(",") {
-                        return None;
-                    }
-                }
-            }
-            b'"' => self.string(),
-            b't' if self.eat("true") => Some(Json::Bool(true)),
-            b'f' if self.eat("false") => Some(Json::Bool(false)),
-            b'n' if self.eat("null") => Some(Json::Null),
-            // Python writes these for float("nan") and float("inf").
-            b'N' if self.eat("NaN") => Some(Json::Num(f64::NAN)),
-            b'I' if self.eat("Infinity") => Some(Json::Num(f64::INFINITY)),
-            _ => {
-                let start = self.at;
-                if self.eat("-Infinity") {
-                    return Some(Json::Num(f64::NEG_INFINITY));
-                }
-                while self
-                    .bytes
-                    .get(self.at)
-                    .is_some_and(|b| b.is_ascii_digit() || b"+-.eE".contains(b))
-                {
-                    self.at += 1;
-                }
-                std::str::from_utf8(&self.bytes[start..self.at]).ok()?.parse().ok().map(Json::Num)
-            }
-        }
-    }
-    fn string(&mut self) -> Option<Json> {
-        if !self.eat("\"") {
-            return None;
-        }
-        let mut out = String::new();
-        loop {
-            let start = self.at;
-            while self.bytes.get(self.at).is_some_and(|&b| b != b'"' && b != b'\\') {
-                self.at += 1;
-            }
-            out.push_str(std::str::from_utf8(&self.bytes[start..self.at]).ok()?);
-            match *self.bytes.get(self.at)? {
-                b'"' => {
-                    self.at += 1;
-                    return Some(Json::Str(out));
-                }
-                _ => {
-                    self.at += 1;
-                    let escape = *self.bytes.get(self.at)?;
-                    self.at += 1;
-                    match escape {
-                        b'n' => out.push('\n'),
-                        b't' => out.push('\t'),
-                        b'r' => out.push('\r'),
-                        b'b' => out.push('\u{8}'),
-                        b'f' => out.push('\u{c}'),
-                        b'u' => {
-                            let mut code = self.hex4()?;
-                            if (0xd800..0xdc00).contains(&code) && self.eat("\\u") {
-                                let low = self.hex4()?;
-                                code = 0x10000 + ((code - 0xd800) << 10) + (low.wrapping_sub(0xdc00) & 0x3ff);
-                            }
-                            out.push(char::from_u32(code).unwrap_or('\u{fffd}'));
-                        }
-                        other => out.push(other as char),
-                    }
-                }
-            }
-        }
-    }
-    fn hex4(&mut self) -> Option<u32> {
-        let digits = std::str::from_utf8(self.bytes.get(self.at..self.at + 4)?).ok()?;
-        self.at += 4;
-        u32::from_str_radix(digits, 16).ok()
-    }
-}
 
 /// What a run is doing, as far as its files can tell.
 #[derive(Debug, Clone, PartialEq)]
@@ -259,6 +83,9 @@ pub fn decide(status: &Json, now: f64) -> State {
     if silent > KILLED_AFTER {
         state.name = "killed";
         state.detail = format!("no heartbeat for {}: killed, or the machine stopped", duration(silent));
+        if let Some(hint) = memory_hint(status) {
+            state.detail.push_str(&format!(" ({hint})"));
+        }
         return state;
     }
     state.alive = true;
@@ -288,6 +115,17 @@ pub fn decide(status: &Json, now: f64) -> State {
         state.detail = "running".into();
     }
     state
+}
+
+/// A run killed with nearly all of the machine's memory in use most likely
+/// ran out of it, and the kernel's out-of-memory killer stopped it.
+pub const OOM_SHARE: f64 = 0.9;
+
+fn memory_hint(status: &Json) -> Option<String> {
+    let peak = status.get("peak_ram_gb").num()?;
+    let total = status.get("ram_total_gb").num()?;
+    (total > 0.0 && peak >= OOM_SHARE * total)
+        .then(|| format!("peak RAM {peak:.1} of {total:.1} GB, likely out of memory"))
 }
 
 /// The state as a JSON object, for the viewer.
@@ -386,16 +224,6 @@ mod tests {
     }
 
     #[test]
-    fn parses_what_python_writes() {
-        let value = status(r#"{"a": [1, -2.5e3, true, null], "b": "x\"é\n", "c": NaN, "d": {}}"#);
-        assert_eq!(value.get("a"), &Json::List(vec![Json::Num(1.0), Json::Num(-2500.0), Json::Bool(true), Json::Null]));
-        assert_eq!(value.get("b").str(), Some("x\"é\n"));
-        assert!(value.get("c").num().unwrap().is_nan());
-        assert!(parse("{\"a\": 1,}").is_none());
-        assert!(parse("[1] x").is_none());
-    }
-
-    #[test]
     fn decides_the_state() {
         let now = 10_000.0;
         let running = r#"{"state": "running", "started": 9000, "heartbeat": 9998, "last_log": 9990, "step": 50,
@@ -411,6 +239,10 @@ mod tests {
         let killed = running.replace("\"heartbeat\": 9998", "\"heartbeat\": 9900");
         let state = decide(&status(&killed), now);
         assert_eq!((state.name, state.alive), ("killed", false));
+        let full = killed.replace("\"step\": 50", r#""step": 50, "peak_ram_gb": 14.9, "ram_total_gb": 15.5"#);
+        assert!(decide(&status(&full), now).detail.ends_with("(peak RAM 14.9 of 15.5 GB, likely out of memory)"));
+        let roomy = full.replace("14.9", "8.0");
+        assert!(!decide(&status(&roomy), now).detail.contains("memory"));
 
         let nan = running.replace("\"nan\": null", r#""nan": {"metric": "loss", "step": 40, "value": "nan"}"#);
         assert_eq!(decide(&status(&nan), now).detail, "loss was nan at step 40");

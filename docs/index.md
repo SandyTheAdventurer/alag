@@ -11,11 +11,11 @@ Log scalars, images and hyperparameters from your training code, then compare ru
 
 ## Why
 
-Existing experiment trackers ask for more than a researcher who wants to log a run and look at the results should have to give:
+A researcher who wants to log a run and look at the results shouldn't have to:
 
-- **Weights & Biases** requires an account and other setup.
-- **MLflow** needs a tracking server that is heavy for this job, and comparing runs in it feels awkward.
-- **TensorBoard** has visualizations that leave a lot to be desired, and makes comparing multiple runs hard.
+- sign up for an account or set up a service first,
+- run a heavy tracking server or database,
+- fight the viewer to compare several runs side by side.
 
 ALAG aims to do two things well, logging and graphing, without the overhead. Comparing multiple runs is a core feature.
 

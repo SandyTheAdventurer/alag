@@ -6,11 +6,11 @@ Docs and a live demo: https://sandytheadventurer.github.io/alag/
 
 ## Why
 
-Existing experiment trackers ask for more than a researcher who wants to log a run and look at the results should have to give:
+A researcher who wants to log a run and look at the results shouldn't have to:
 
-- **Weights & Biases** requires an account and other setup.
-- **MLflow** needs a tracking server that is heavy for this job, and comparing runs in it feels awkward.
-- **TensorBoard** has visualizations that leave a lot to be desired, and makes comparing multiple runs hard.
+- sign up for an account or set up a service first,
+- run a heavy tracking server or database,
+- fight the viewer to compare several runs side by side.
 
 ALAG aims to do two things well, logging and graphing, without the overhead. Comparing multiple runs is a core feature.
 
@@ -90,7 +90,11 @@ Queued values are written when your program exits, including after an exception.
 
 `alag watch logs/my-group/my-run` waits until the run ends and exits with a code that says how: 0 finished, 1 failed, 2 stalled, 3 NaN, 4 killed, 5 can't write logs. Meanwhile it prints a line every 5 minutes, such as `running · step 4,200 of 10,000 · val/loss 0.41 · ETA 3:42 am`.
 
-A run is stalled when the process is alive but your code hasn't called `log()` for 10 minutes (change it with `stall_after=`), and killed when its heartbeat stops. `alag check RUN --expect metrics,samples,events` checks that a smoke run logged everything it should have. See the [docs](https://sandytheadventurer.github.io/alag/watching/) for details.
+A run is stalled when the process is alive but your code hasn't called `log()` for 10 minutes (change it with `stall_after=`), and killed when its heartbeat stops. `alag watch RUN --exec 'notify-send ...'` runs a command when it ends. `alag check RUN --expect metrics,samples,events` checks that a smoke run logged everything it should have. See the [docs](https://sandytheadventurer.github.io/alag/watching/) for details.
+
+### Scripts and agents
+
+`alag status` lists every run with its state, step, latest values and ETA, and `alag show RUN` gives everything about one run. Both take `--json`. `alag status --everywhere` covers every logs folder ALAG has used on the machine, and `--remote LINK` asks a machine serving with `--host`. See [Scripts and agents](https://sandytheadventurer.github.io/alag/agents/).
 
 ### System metrics
 
@@ -104,7 +108,7 @@ pip install 'alag[system]'
 logger = ALAG(group="my-group", experiment="my-experiment", system_metrics=True)
 ```
 
-Every 10 seconds, a background thread logs CPU use, system RAM and your process's RAM under `system/`. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
+Every 10 seconds, a background thread logs CPU use, system RAM, your process's RAM, and its RAM together with child processes such as DataLoader workers, under `system/`. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
 
 Each sample uses your latest training step. Before your first `logger.log`, or during a long step, several samples share a step, so set **X axis** to **Time** to read these charts.
 
@@ -116,7 +120,7 @@ Experiments are organized into groups. Each experiment is a plain folder inside 
 logs/
 └── my-group/
     ├── flags.json         # targets shared by the group
-    ├── layout.json        # chart sections and pins shared by the group
+    ├── layout.json        # sections, pins, overlays and views shared by the group
     └── my-experiment/
         ├── config.json    # the experiment's settings
         ├── metrics.csv    # every scalar, appended as it is logged
@@ -136,29 +140,34 @@ step,time,metric,value
 
 ## Viewing experiments
 
-The `alag` command is a small compiled Rust program that generates an HTML page and serves it on localhost. The page updates automatically while your experiments are training.
+The `alag` command is a small compiled Rust program that generates an HTML page and serves it on localhost. The page updates about a second after your code logs a value. Runs with millions of rows open in a second or two: the server sends each curve thinned, keeping spikes and the best values exact, and sends more detail when you zoom in.
 
 A panel on the left lists your groups and the experiments inside them, each with its state. Select experiments in the panel to compare them: each metric gets one chart, with a line for every selected experiment.
 
 Besides charts and images, tabs show text samples side by side, every event, a results table with best and latest values against a baseline, hyperparameters, and how each run was made.
 
-### Hyperparameters
+### Tables
 
-The **Hyperparameters** tab has a row for each selected experiment and a column for each setting in its `config`. Settings that differ come first, in bold. Click a column to sort by it, or tick **Only settings that differ** to hide the rest.
+The **Results**, **Hyperparameters** and **Run** tabs compare runs side by side. A **Layout** switch shows them **Wide** (a row per run), **Tall** (a column per run, for many settings) or as **Cards** (a small table per run). Settings that differ come first, and in Results the best value of each metric is bold.
 
-### Sections and pins
+### Arranging charts
 
-Charts are grouped into sections by the part of the metric name before the first slash, so `val/loss` goes under `val` and `system/cpu_percent` goes under `system`.
+Charts are grouped into sections by the part of the metric name before the first slash, so `val/loss` goes under `val`. From the viewer or from Python you can:
 
-To choose a section yourself, use **Section** on a chart or `logger.section`. **Pin** on a chart or image, or `logger.pin`, moves it to the top of its tab.
+- **Pin** a chart or a whole section to the top, or **Hide** one.
+- Draw several metrics on one chart with an **overlay**, such as `logger.overlay("loss", "train/loss", "val/loss")`.
+- Save a **view**, a named set of charts such as the ones for a paper.
+- Filter charts by name, and plot against step, time or any metric that only goes up, such as tokens seen.
 
-Sections and pins apply to the whole group, so they stay in place when you compare its experiments.
+These apply to the whole group, so they stay in place when you compare its experiments.
 
-### Mean and std over seeds
+### Event lines
 
-Tick **Mean ± std over seeds** to merge selected experiments into one line with a shaded band. Experiments merge when they are in the same group and their configs differ only by a key named `seed`. Experiments with no `seed` in their config stay separate.
+`logger.event("start of decay")` draws a labelled line on every chart. Checkpoints are ticks along the bottom. An event several runs share is drawn once, and the **Events** menu picks which ones show.
 
-The band is one sample standard deviation at each step. Smoothing is applied to each seed before merging.
+### Merging runs
+
+**Merge** draws several runs as one line with a band of ± one standard deviation: runs that differ only by `seed`, or runs that share any setting you pick, such as `lr`.
 
 ### Flags
 
@@ -169,6 +178,10 @@ The flag is drawn on the chart, and each experiment in the group is listed as re
 ### Notes and tags
 
 Add these in the **Notes** tab or from Python. Tags appear in the left panel, and the filter box searches names, tags and notes.
+
+### Archiving runs
+
+Archive runs you're done with to hide them from the viewer, `alag status` and exports, without moving anything: in the **Notes** tab, with `logger.archive()`, or with `alag archive 'logs/sweep/*' --older-than 30d`.
 
 ### Removing runs
 
@@ -191,7 +204,7 @@ Each chart has **SVG**, **PNG**, **PDF**, **CSV** and **LaTeX** buttons. Exports
 
 `alag --export report.html` writes one HTML file that opens in any browser, with no server or install. It opens on the most recently updated group, with its experiments selected.
 
-You can still select experiments, zoom, smooth, merge seeds and export charts. It's a read-only snapshot, so it doesn't update, and notes, tags, flags, sections and pins can't be changed.
+You can still select experiments, zoom, smooth, merge runs and export charts. It's a read-only snapshot, so it doesn't update, and notes, tags, flags, sections and pins can't be changed. Archived runs are left out unless you pass `--include-archived`.
 
 The file contains everything in the log folder, including every group, config, note and image. To share only part of it, export a folder with just those groups. Runs with many images can make the file large.
 

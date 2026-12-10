@@ -28,6 +28,7 @@ nav:
   - Home: index.md
   - Logging: logging.md
   - Watching runs: watching.md
+  - Scripts and agents: agents.md
   - Viewing: viewing.md
   - Sharing: sharing.md
   - Storage: storage.md

@@ -43,6 +43,11 @@ Attributes: `logger.path` is the run's folder, and `logger.experiment` is the na
 | `flag(metric, by_step, below=None, above=None)` | Set a target for the group. Pass exactly one of `below` or `above`. |
 | `section(name, *metrics)` | Show these metrics' charts under one heading, for the group. |
 | `pin(*names)` | Keep these charts or images at the top, for the group. |
+| `pin_section(*names)` | Keep these sections at the top, for the group. |
+| `hide(*names)` | Move these charts out of the way, for the group. |
+| `overlay(name, *metrics, normalize=False)` | Draw these metrics on one chart called `name`, for the group. |
+| `view(name, *charts)` | Save a view showing only these charts or overlays, in order, for the group. |
+| `archive()` / `unarchive()` | Hide this run in the viewer, `alag status` and exports, or show it again. |
 | `flush()` | Write everything queued so far to disk. |
 | `close()` | Flush and stop. Runs automatically at exit. |
 
@@ -52,13 +57,21 @@ Attributes: `logger.path` is the run's folder, and `logger.experiment` is the na
 
 Opens an existing run's folder to add to it, such as `ALAG.attach("logs/my-group/my-run")`. Raises `FileNotFoundError` if there's no run there.
 
+## `alag.archive(*paths, include_live=False)` and `alag.unarchive(*paths)`
+
+Archive or unarchive runs by folder, group folder or pattern, such as `alag.archive("logs/sweep/lr-*")`. Runs still running are skipped unless `include_live=True`. Returns the run folders changed.
+
 ## `alag` command
 
 ```
-Usage: alag [LOGDIR] [--port PORT] [--host ADDRESS]
-       alag [LOGDIR] --export FILE
-       alag watch RUN [--every MINUTES]
+Usage: alag [LOGDIR] [--port PORT] [--host ADDRESS] [--cache-mb MB]
+       alag [LOGDIR] --export FILE [--include-archived] [--full]
+       alag status [PATH...] [--json] [--live] [--all] [--everywhere] [--remote LINK]
+       alag show RUN [--json] [--curve METRIC] [--points N] [--remote LINK]
+       alag watch RUN [--every MINUTES] [--exec COMMAND]
        alag check RUN --expect KINDS
+       alag archive PATH... [--older-than AGE] [--dry-run] [--include-live]
+       alag unarchive PATH...
 ```
 
-See [Viewing](viewing.md), [Sharing](sharing.md) and [Watching runs](watching.md). `alag --help` lists every option.
+See [Viewing](viewing.md), [Sharing](sharing.md), [Watching runs](watching.md) and [Scripts and agents](agents.md). `alag --help` lists every option.

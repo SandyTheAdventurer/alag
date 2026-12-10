@@ -10,7 +10,7 @@ Every run keeps a `status.json` that says whether it's running, finished or fail
 | stalled | stalled | The process is alive, but `log()` hasn't been called for a while. |
 | NaN | NaN | A metric was NaN or infinite. The run may still be going. |
 | log error | log error | Values can't be written, such as when the disk is full. ALAG keeps them and retries. |
-| killed | killed | The heartbeat stopped: the process was killed, ran out of memory, or the machine went down. |
+| killed | killed | The heartbeat stopped: the process was killed, ran out of memory, or the machine went down. If its RAM use had come within 10% of the machine's total, the detail says "likely out of memory". |
 | failed | failed | The program raised an exception. The traceback is in the Run tab. |
 | finished | | The run ended normally. |
 
@@ -71,6 +71,27 @@ For example, to start the evaluation only if training finished:
 ```sh
 alag watch logs/my-group/my-run && python evaluate.py
 ```
+
+### Running a command when it ends
+
+`--exec` runs a command once the run ends, whatever happened, such as a desktop notification:
+
+```sh
+alag watch logs/my-group/my-run --exec 'notify-send "$ALAG_ID: $ALAG_STATE" "$ALAG_DETAIL"'
+```
+
+The command runs through `sh` (`cmd` on Windows) with these variables set:
+
+| Variable | Value |
+|---|---|
+| `ALAG_RUN` | The run's folder |
+| `ALAG_ID` | `group/run` |
+| `ALAG_STATE` | `finished`, `failed`, `stalled`, `nan`, `killed`, `error` or `unknown` |
+| `ALAG_DETAIL` | What happened, such as the exception |
+| `ALAG_STEP` | The last step |
+| `ALAG_CODE` | The exit code from the table above |
+
+`alag watch` still exits with the run's code, whatever the command does.
 
 ## `alag check`
 

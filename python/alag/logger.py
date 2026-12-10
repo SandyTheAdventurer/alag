@@ -15,6 +15,7 @@ Three threads may run beside the training loop:
 import atexit
 import collections
 import csv
+import glob
 import io
 import json
 import math
@@ -235,6 +236,7 @@ class ALAG:
             self.path = _new_experiment_dir(self._group_path, experiment)
         self.experiment = os.path.basename(self.path)
         self._kind = ("attach" if _attach else "resume") if appending else "start"
+        _register_root(root)
 
         if not appending or config is not None and not os.path.exists(self._file_path("config.json")):
             _write_json(self._file_path("config.json"), config or {})
@@ -260,6 +262,8 @@ class ALAG:
         self._nonfinite = previous.get("nan") if appending and self._owns_status else None
         self._log_error = None
         self._warned = set()
+        self._tree_peak = 0.0  # GB, from the system thread's samples
+        self._ram_total = _ram_total_gb()
 
         if tags:
             self.tag(*tags)
@@ -340,10 +344,12 @@ class ALAG:
     # ---------- logging ----------
 
     def log(self, metrics, step=None):
-        """Queue scalars. Values may be numbers or 0-d tensors.
+        """Queue scalars. Values may be numbers or one-element tensors.
 
-        Tensors are detached here, not read: reading a GPU tensor would make
-        the training loop wait for the GPU. The writer thread reads them.
+        A GPU tensor isn't read here: that would make the training loop wait
+        for the GPU. It's copied on the GPU instead, which doesn't wait, so
+        changing the original in place afterwards can't change what's logged.
+        The writer thread reads the copy.
         """
         if self._closed:
             self._check_open()
@@ -357,7 +363,7 @@ class ALAG:
             if kind is not float and kind is not int:
                 detach = getattr(value, "detach", None)
                 if detach is not None:
-                    items[i] = (key, detach())
+                    items[i] = (key, _snapshot(detach()))
         now = time.time()
         self._last_log = now
         self._calls += 1
@@ -459,8 +465,7 @@ class ALAG:
         """Add tags to this experiment. They show up in the viewer's left panel."""
 
         def change(meta):
-            current = meta.get("tags", [])
-            meta["tags"] = current + [t for t in tags if t not in current]
+            meta["tags"] = _add_unique(meta.get("tags", []), tags)
             return meta
 
         _update_json(self._file_path("meta.json"), {}, change)
@@ -511,11 +516,76 @@ class ALAG:
         """Keep these charts or images at the top of the page, for the whole group."""
 
         def change(layout):
-            pinned = layout.get("pinned", [])
-            layout["pinned"] = pinned + [n for n in names if n not in pinned]
+            layout["pinned"] = _add_unique(layout.get("pinned", []), names)
             return layout
 
         _update_json(os.path.join(self._group_path, "layout.json"), {}, change)
+
+    def pin_section(self, *names):
+        """Keep these sections of charts at the top of the page, for the whole group.
+
+        The section is pinned, not its charts, so metrics logged into it later
+        are pinned too.
+        """
+        def change(layout):
+            layout["pinned_sections"] = _add_unique(layout.get("pinned_sections", []), names)
+            return layout
+
+        self._change_layout(change)
+
+    def hide(self, *names):
+        """Move these charts out of the way, for the whole group. The viewer can show them again."""
+
+        def change(layout):
+            layout["hidden"] = _add_unique(layout.get("hidden", []), names)
+            return layout
+
+        self._change_layout(change)
+
+    def overlay(self, name, *metrics, normalize=False):
+        """Draw these metrics together on one chart called ``name``, for the whole group.
+
+        ``logger.overlay("loss", "train/loss", "val/loss")``. With
+        ``normalize=True`` each line is scaled to 0–1, for metrics whose
+        scales differ.
+        """
+        if len(metrics) < 2:
+            raise ValueError("an overlay needs at least two metrics")
+        entry = {"name": name, "metrics": list(metrics), "normalize": bool(normalize)}
+
+        def change(layout):
+            overlays = [o for o in layout.get("overlays", []) if isinstance(o, dict) and o.get("name") != name]
+            layout["overlays"] = overlays + [entry]
+            return layout
+
+        self._change_layout(change)
+
+    def view(self, name, *charts):
+        """Save a view called ``name`` showing only these charts, in this order, for the whole group.
+
+        Charts are metric names or overlay names.
+        """
+        if not charts:
+            raise ValueError("a view needs at least one chart")
+        entry = {"name": name, "charts": list(charts)}
+
+        def change(layout):
+            views = [v for v in layout.get("views", []) if isinstance(v, dict) and v.get("name") != name]
+            layout["views"] = views + [entry]
+            return layout
+
+        self._change_layout(change)
+
+    def _change_layout(self, change):
+        _update_json(os.path.join(self._group_path, "layout.json"), {}, change)
+
+    def archive(self):
+        """Hide this run in the viewer, ``alag status`` and exports. Nothing is moved."""
+        _set_archived(self.path, True)
+
+    def unarchive(self):
+        """Show this run again after ``archive()``."""
+        _set_archived(self.path, False)
 
     def goal(self, metric, direction):
         """Say whether lower (``"min"``) or higher (``"max"``) is better for a metric.
@@ -562,6 +632,9 @@ class ALAG:
             if failed:
                 outcome["error"] = self._failure
             outcome["packages"] = _record._packages()  # torch may be imported after ALAG
+            peak = self._peak_ram()
+            if peak is not None:
+                outcome["peak_ram_gb"] = round(peak, 3)
 
             def finish(run):
                 for item in run.get("sessions", []):
@@ -586,6 +659,14 @@ class ALAG:
         if kind is not None and self._failure is None:
             self._failure = _tail("".join(traceback.format_exception(kind, value, tb)))
         self.close()
+
+    def _peak_ram(self):
+        """The most RAM this run has used, in GB: this process, or its whole
+        tree when the system thread has measured more."""
+        own = _peak_ram_gb()
+        if own is None and not self._tree_peak:
+            return None
+        return max(own or 0.0, self._tree_peak)
 
     # ---------- background work ----------
 
@@ -686,6 +767,11 @@ class ALAG:
         if span > 0 and self._calls > first[2]:
             status["log_interval"] = span / (self._calls - first[2])
             status["steps_per_second"] = (self._auto_step - first[1]) / span
+        peak = self._peak_ram()
+        if peak is not None:
+            status["peak_ram_gb"] = round(peak, 3)
+        if self._ram_total is not None:
+            status["ram_total_gb"] = round(self._ram_total, 3)
         if ended is not None:
             status["ended"] = ended
         if state == "failed":
@@ -699,11 +785,15 @@ class ALAG:
         gpus = True
         while not self._stop.wait(_SYSTEM_INTERVAL):
             try:
+                tree = _tree_ram_gb(psutil, process)
                 items = [
                     ("system/cpu_percent", psutil.cpu_percent()),
                     ("system/ram_used_gb", psutil.virtual_memory().used / 2**30),
                     ("system/process_ram_gb", process.memory_info().rss / 2**30),
                 ]
+                if tree is not None:
+                    items.append(("system/process_tree_ram_gb", tree))
+                    self._tree_peak = max(self._tree_peak, tree)
                 if gpus:
                     stats = _read_gpus()
                     gpus = stats is not None
@@ -740,3 +830,244 @@ def _wrong_marks(wrong):
             marks.extend(_wrong_marks(item))
         return marks
     raise TypeError("wrong must be a line number, a (start, end) range, or a list of them")
+
+
+def _add_unique(current, new):
+    """``current`` with the items of ``new`` it lacks, in order, each once."""
+    out = list(current) if isinstance(current, list) else []
+    for item in new:
+        if item not in out:
+            out.append(item)
+    return out
+
+
+def _snapshot(tensor):
+    """A value that later in-place changes to ``tensor`` can't affect.
+
+    One-element CPU tensors are read now, which is cheap. GPU tensors are
+    copied on the GPU, which doesn't make the caller wait. Anything bigger is
+    left for the writer to warn about.
+    """
+    try:
+        if tensor.numel() != 1:
+            return tensor
+        if tensor.device.type == "cpu":
+            return float(tensor)
+        return tensor.clone()
+    except Exception:
+        return tensor
+
+
+# ---------- memory ----------
+
+
+def _peak_ram_gb():
+    """This process's peak memory in GB, or None where it can't be read."""
+    try:
+        import resource
+    except ImportError:
+        return _windows_peak_gb()
+    peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    # Linux reports kilobytes, macOS bytes.
+    return peak / 2**30 if sys.platform == "darwin" else peak / 2**20
+
+
+def _windows_peak_gb():
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        counters = Counters()
+        counters.cb = ctypes.sizeof(counters)
+        process = ctypes.windll.kernel32.GetCurrentProcess()
+        if not ctypes.windll.psapi.GetProcessMemoryInfo(process, ctypes.byref(counters), counters.cb):
+            return None
+        return counters.PeakWorkingSetSize / 2**30
+    except Exception:
+        return None
+
+
+def _ram_total_gb():
+    """The machine's RAM in GB, or None."""
+    try:
+        return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
+    except (AttributeError, ValueError, OSError):
+        pass
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        status = Status()
+        status.dwLength = ctypes.sizeof(status)
+        if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            return status.ullTotalPhys / 2**30
+    except Exception:
+        pass
+    return None
+
+
+def _tree_ram_gb(psutil, process):
+    """RAM of this process and its children, such as DataLoader workers, in GB.
+
+    On Linux each process's PSS counts shared pages once, split between the
+    processes sharing them. Elsewhere it's this process's RSS plus the memory
+    unique to each child.
+    """
+    try:
+        children = process.children(recursive=True)
+    except Exception:
+        return None
+    total = 0
+    if sys.platform.startswith("linux"):
+        for p in [process] + children:
+            try:
+                total += p.memory_full_info().pss
+            except Exception:
+                if p is process:
+                    return None
+        return total / 2**30
+    try:
+        total = process.memory_info().rss
+    except Exception:
+        return None
+    for child in children:
+        try:
+            total += child.memory_full_info().uss
+        except Exception:
+            continue
+    return total / 2**30
+
+
+# ---------- registry of logs folders ----------
+
+
+def _registry_file():
+    """Where ``alag status --everywhere`` finds every logs folder used on this machine."""
+    if os.name == "nt":
+        base = os.environ.get("LOCALAPPDATA")
+        return os.path.join(base, "alag", "roots") if base else None
+    base = os.environ.get("XDG_DATA_HOME") or os.path.join(os.path.expanduser("~"), ".local", "share")
+    return os.path.join(base, "alag", "roots")
+
+
+def _register_root(root):
+    """Add this logs folder to the registry once. Best effort: never stops a run."""
+    if os.environ.get("ALAG_NO_REGISTRY"):
+        return
+    try:
+        path = _registry_file()
+        if not path:
+            return
+        folder = os.path.abspath(root)
+        try:
+            with open(path) as f:
+                if folder in (line.strip() for line in f):
+                    return
+        except FileNotFoundError:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "a") as f:
+            f.write(folder + "\n")
+    except OSError:
+        pass
+
+
+# ---------- archiving ----------
+
+
+def _set_archived(path, archived):
+    def change(meta):
+        if archived:
+            meta["archived"] = time.time()
+        else:
+            meta.pop("archived", None)
+        return meta
+
+    _update_json(os.path.join(path, "meta.json"), {}, change)
+
+
+def _is_run(path):
+    return os.path.isfile(os.path.join(path, "metrics.csv"))
+
+
+def _runs_under(path):
+    """Run folders under a path that is a run, a group or a whole logs folder."""
+    if _is_run(path):
+        return [path]
+    try:
+        children = sorted(os.path.join(path, n) for n in os.listdir(path) if not n.startswith("."))
+    except OSError:
+        return []
+    children = [c for c in children if os.path.isdir(c)]
+    if any(_is_run(c) for c in children):
+        return [c for c in children if _is_run(c)]
+    return [run for c in children for run in _runs_under(c) if os.path.dirname(os.path.dirname(run)) == path]
+
+
+def _still_logging(path):
+    """Whether a process may still be writing to this run, as the viewer decides it."""
+    status = _read_json(os.path.join(path, "status.json"), None)
+    if isinstance(status, dict):
+        return status.get("state") == "running" and time.time() - status.get("heartbeat", 0) < 30
+    try:
+        return time.time() - os.path.getmtime(os.path.join(path, "metrics.csv")) < 15
+    except OSError:
+        return False
+
+
+def _change_archived(paths, archived, include_live):
+    changed = []
+    for pattern in paths:
+        pattern = os.fspath(pattern)
+        matches = sorted(glob.glob(pattern)) if glob.has_magic(pattern) else [pattern]
+        for match in matches:
+            for run in _runs_under(match):
+                meta = _read_json(os.path.join(run, "meta.json"), {})
+                if bool(isinstance(meta, dict) and meta.get("archived")) == archived:
+                    continue
+                if archived and not include_live and _still_logging(run):
+                    warnings.warn(f"alag: skipped {run}, it's still running (pass include_live=True to archive it anyway)", stacklevel=3)
+                    continue
+                _set_archived(run, archived)
+                changed.append(run)
+    return changed
+
+
+def archive(*paths, include_live=False):
+    """Hide runs in the viewer, ``alag status`` and exports, without moving them.
+
+    Each path is a run folder, a group folder (all its runs) or a pattern such
+    as ``"logs/sweep-1/lr-*"``. Runs still going are skipped unless
+    ``include_live=True``. Returns the run folders that changed.
+    """
+    return _change_archived(paths, True, include_live)
+
+
+def unarchive(*paths):
+    """Show runs again after ``archive()``. Takes the same paths. Returns the run folders that changed."""
+    return _change_archived(paths, False, True)

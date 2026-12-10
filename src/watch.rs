@@ -20,8 +20,17 @@ pub const LOG_ERROR: i32 = 5;
 pub const NO_STATUS: i32 = 6;
 
 /// Blocks until the run finishes, fails, stalls, hits NaN or stops, printing a
-/// progress line every `every` seconds. Returns the exit code.
-pub fn watch(run: &Path, every: f64) -> i32 {
+/// progress line every `every` seconds, then runs `exec` if given. Returns the
+/// exit code, which says how the run ended whatever `exec` does.
+pub fn watch(run: &Path, every: f64, exec: Option<&str>) -> i32 {
+    let (code, state) = wait(run, every);
+    if let Some(command) = exec {
+        run_hook(command, run, &state, code);
+    }
+    code
+}
+
+fn wait(run: &Path, every: f64) -> (i32, State) {
     let mut waited = false;
     while !run.join("metrics.csv").is_file() {
         if !waited {
@@ -37,7 +46,7 @@ pub fn watch(run: &Path, every: f64) -> i32 {
         let state = status::read(run, now);
         if state.name == "unknown" {
             println!("{}  {}", stamp(), state.detail);
-            return NO_STATUS;
+            return (NO_STATUS, state);
         }
         let code = match state.name {
             "finished" => Some(FINISHED),
@@ -54,9 +63,36 @@ pub fn watch(run: &Path, every: f64) -> i32 {
             last_name = state.name;
         }
         if let Some(code) = code {
-            return code;
+            return (code, state);
         }
         thread::sleep(POLL);
+    }
+}
+
+/// Runs the `--exec` command through the shell, with the outcome in its environment.
+fn run_hook(command: &str, run: &Path, state: &State, code: i32) {
+    let mut shell = if cfg!(windows) {
+        let mut c = std::process::Command::new("cmd");
+        c.arg("/C").arg(command);
+        c
+    } else {
+        let mut c = std::process::Command::new("sh");
+        c.arg("-c").arg(command);
+        c
+    };
+    let id = {
+        let name = |p: Option<&Path>| p.and_then(Path::file_name).map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+        format!("{}/{}", name(run.parent()), name(Some(run)))
+    };
+    shell
+        .env("ALAG_RUN", run)
+        .env("ALAG_ID", id)
+        .env("ALAG_STATE", state.name)
+        .env("ALAG_DETAIL", &state.detail)
+        .env("ALAG_STEP", state.step.map_or(String::new(), |s| format!("{}", s as u64)))
+        .env("ALAG_CODE", code.to_string());
+    if let Err(error) = shell.status() {
+        eprintln!("error: couldn't run --exec command: {error}");
     }
 }
 
@@ -85,7 +121,7 @@ pub fn line(run: &Path, state: &State, now: f64) -> String {
     parts.join(" · ")
 }
 
-fn thousands(n: f64) -> String {
+pub(crate) fn thousands(n: f64) -> String {
     let digits = format!("{}", n.max(0.0) as u64);
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
@@ -120,7 +156,7 @@ fn latest_values(run: &Path) -> Vec<String> {
         .collect()
 }
 
-fn short(v: f64) -> String {
+pub(crate) fn short(v: f64) -> String {
     if v != 0.0 && (v.abs() >= 1e6 || v.abs() < 1e-3) {
         format!("{v:.2e}")
     } else {
@@ -130,7 +166,7 @@ fn short(v: f64) -> String {
     }
 }
 
-fn read_tail(path: &Path, bytes: u64) -> std::io::Result<String> {
+pub(crate) fn read_tail(path: &Path, bytes: u64) -> std::io::Result<String> {
     use std::io::{Read, Seek, SeekFrom};
     let mut file = fs::File::open(path)?;
     let size = file.seek(SeekFrom::End(0))?;
@@ -154,7 +190,7 @@ pub fn check(run: &Path, expect: &[String]) -> i32 {
     let events = fs::read_to_string(run.join("events.jsonl")).unwrap_or_default();
     let kinds: Vec<String> = events
         .lines()
-        .filter_map(status::parse)
+        .filter_map(crate::json::parse)
         .filter_map(|e| e.get("kind").str().map(str::to_string))
         .collect();
     // metrics.csv always has its header line; the other files start empty.
@@ -164,7 +200,7 @@ pub fn check(run: &Path, expect: &[String]) -> i32 {
     for item in expect {
         let (found, what) = match item.as_str() {
             "metrics" => (has_lines("metrics.csv"), "scalar values".to_string()),
-            "images" => (crate::image_list(run).len() > 0, "images".into()),
+            "images" => (!crate::image_list(run).is_empty(), "images".into()),
             "samples" => (has_lines("samples.jsonl"), "text samples".into()),
             "events" => (kinds.iter().any(|k| k == "event" || k == "text"), "events".into()),
             "checkpoints" => (kinds.iter().any(|k| k == "checkpoint"), "checkpoints".into()),
@@ -181,7 +217,7 @@ pub fn check(run: &Path, expect: &[String]) -> i32 {
             sample if sample.starts_with("sample:") => {
                 let kind = &sample["sample:".len()..];
                 let text = fs::read_to_string(run.join("samples.jsonl")).unwrap_or_default();
-                (text.lines().filter_map(status::parse).any(|s| s.get("kind").str() == Some(kind)), format!("samples of kind {kind}"))
+                (text.lines().filter_map(crate::json::parse).any(|s| s.get("kind").str() == Some(kind)), format!("samples of kind {kind}"))
             }
             other => {
                 println!("? unknown check {other:?}");

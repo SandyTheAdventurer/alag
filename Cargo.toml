@@ -1,6 +1,6 @@
 [package]
 name = "alag"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "A simple logging and graphing tool for researchers"
 license = "MIT"

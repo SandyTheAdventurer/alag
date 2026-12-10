@@ -7,7 +7,7 @@ logs/
 ├── .trash/                # runs moved to trash from the viewer
 └── my-group/
     ├── flags.json         # targets shared by the group
-    ├── layout.json        # chart sections and pins shared by the group
+    ├── layout.json        # sections, pins, hidden charts, overlays and views shared by the group
     └── my-experiment/
         ├── config.json    # the experiment's settings
         ├── metrics.csv    # every scalar, appended as it is logged
@@ -16,7 +16,7 @@ logs/
         ├── status.json    # running, finished or failed, with a heartbeat
         ├── run.json       # how the run was made, one entry per session
         ├── git-1.diff     # uncommitted changes when session 1 started
-        ├── meta.json      # tags and note
+        ├── meta.json      # tags, note, and when it was archived
         └── images/        # logged images, as <name>/<step>.png
 ```
 
@@ -38,3 +38,5 @@ import pandas as pd
 df = pd.read_csv("logs/my-group/my-experiment/metrics.csv")
 wide = df.pivot_table(index="step", columns="metric", values="value")
 ```
+
+The logger also adds each logs folder it uses to `~/.local/share/alag/roots` (`%LOCALAPPDATA%\alag\roots` on Windows), one path per line, for `alag status --everywhere`. Set `ALAG_NO_REGISTRY=1` to turn that off.

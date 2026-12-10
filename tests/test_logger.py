@@ -142,6 +142,7 @@ def test_system_metrics_use_the_latest_step(tmp_path, monkeypatch):
         "system/cpu_percent",
         "system/ram_used_gb",
         "system/process_ram_gb",
+        "system/process_tree_ram_gb",
         "system/gpu0_util_percent",
     }
     assert {r["step"] for r in system} == {"40"}
@@ -451,3 +452,137 @@ def test_goal_is_saved_for_the_group(tmp_path):
         with pytest.raises(ValueError):
             logger.goal("bleu", "up")
     assert json.load(open(tmp_path / "g" / "layout.json")) == {"goals": {"bleu": "max"}}
+
+
+# ---------- 0.3.0 ----------
+
+
+class FakeTensor:
+    """Enough of a torch tensor for log(): detach, numel, device, clone, float."""
+
+    def __init__(self, value, device="cuda", size=1):
+        self.value, self.size = value, size
+        self.device = type("Device", (), {"type": device})()
+        self.clones = 0
+
+    def detach(self):
+        return self
+
+    def numel(self):
+        return self.size
+
+    def clone(self):
+        self.clones += 1
+        return FakeTensor(self.value, self.device.type, self.size)
+
+    def __float__(self):
+        if self.size != 1:
+            raise ValueError("only one element tensors can be converted")
+        return float(self.value)
+
+
+def test_tensors_changed_in_place_after_log_keep_their_logged_value(tmp_path):
+    cpu, gpu, big = FakeTensor(1.5, "cpu"), FakeTensor(2.5), FakeTensor(0.0, size=3)
+    with pytest.warns(UserWarning, match="isn't a single number"):
+        with ALAG("g", "e", root=tmp_path) as logger:
+            logger.log({"cpu": cpu, "gpu": gpu, "big": big})
+            cpu.value = gpu.value = 99.0  # like running.zero_() right after logging
+    values = {r["metric"]: r["value"] for r in rows(logger)}
+    assert values == {"cpu": "1.5", "gpu": "2.5"}
+    assert gpu.clones == 1 and big.clones == 0
+
+
+def test_registry_lists_each_logs_folder_once(tmp_path, monkeypatch):
+    for _ in range(2):
+        with ALAG("g", "e", root=tmp_path / "logs"):
+            pass
+    with open(logger_module._registry_file()) as f:
+        assert f.read().splitlines() == [str((tmp_path / "logs").resolve())]
+    monkeypatch.setenv("ALAG_NO_REGISTRY", "1")
+    with ALAG("g", "e", root=tmp_path / "other"):
+        pass
+    with open(logger_module._registry_file()) as f:
+        assert len(f.read().splitlines()) == 1
+
+
+def test_archive_and_unarchive_keep_tags_and_notes(tmp_path):
+    import alag
+
+    with ALAG("sweep", "lr-1", root=tmp_path, tags=["x"], note="keep me") as one:
+        one.archive()
+    meta = json.load(open(os.path.join(one.path, "meta.json")))
+    assert meta["archived"] and meta["tags"] == ["x"] and meta["note"] == "keep me"
+    one_path = one.path
+    with ALAG("sweep", "lr-2", root=tmp_path) as two, ALAG("other", "x", root=tmp_path):
+        pass
+    old = time.time() - 120
+    for path in (one_path, two.path):
+        os.utime(os.path.join(path, "metrics.csv"), (old, old))
+
+    assert alag.unarchive(str(tmp_path / "sweep" / "lr-*")) == [one_path]
+    assert sorted(alag.archive(tmp_path / "sweep")) == sorted([one_path, two.path])
+    assert alag.archive(tmp_path / "sweep") == [], "already archived"
+    assert alag.unarchive(tmp_path) == [one_path, two.path]
+    assert "archived" not in json.load(open(os.path.join(one_path, "meta.json")))
+
+
+def test_archive_skips_runs_still_logging(tmp_path):
+    import alag
+
+    with ALAG("g", "live", root=tmp_path) as logger:
+        with pytest.warns(UserWarning, match="still running"):
+            assert alag.archive(logger.path) == []
+        assert alag.archive(logger.path, include_live=True) == [logger.path]
+
+
+def test_layout_methods_keep_each_other(tmp_path):
+    with ALAG("g", "e", root=tmp_path) as logger:
+        logger.pin("val/loss")
+        logger.section("validation", "val/loss")
+        logger.pin_section("validation", "validation")
+        logger.hide("system/cpu_percent")
+        logger.overlay("loss", "train/loss", "val/loss")
+        logger.overlay("loss", "train/loss", "val/loss", normalize=True)  # replaces
+        logger.view("paper", "loss", "val/acc")
+        with pytest.raises(ValueError):
+            logger.overlay("solo", "x")
+        with pytest.raises(ValueError):
+            logger.view("empty")
+    layout = json.load(open(tmp_path / "g" / "layout.json"))
+    assert layout["pinned"] == ["val/loss"]
+    assert layout["sections"] == {"val/loss": "validation"}
+    assert layout["pinned_sections"] == ["validation"]
+    assert layout["hidden"] == ["system/cpu_percent"]
+    assert layout["overlays"] == [{"name": "loss", "metrics": ["train/loss", "val/loss"], "normalize": True}]
+    assert layout["views"] == [{"name": "paper", "charts": ["loss", "val/acc"]}]
+
+
+def test_status_and_record_hold_peak_ram(tmp_path):
+    with ALAG("g", "e", root=tmp_path) as logger:
+        status = json.load(open(os.path.join(logger.path, "status.json")))
+    if logger_module._peak_ram_gb() is None:
+        pytest.skip("peak memory isn't readable here")
+    assert 0 < status["peak_ram_gb"] < status["ram_total_gb"]
+    session = json.load(open(os.path.join(logger.path, "run.json")))["sessions"][0]
+    assert session["peak_ram_gb"] > 0 and session["ram_total_gb"] > 0
+
+
+def test_tree_ram_counts_child_processes(tmp_path):
+    psutil = pytest.importorskip("psutil")
+    import subprocess
+    import sys
+
+    process = psutil.Process()
+    alone = logger_module._tree_ram_gb(psutil, process)
+    child = subprocess.Popen([sys.executable, "-c", "import time; b = bytearray(200 * 2**20); b[::4096] = b'x' * len(b[::4096]); time.sleep(30)"])
+    try:
+        deadline = time.time() + 20
+        while time.time() < deadline:
+            with_child = logger_module._tree_ram_gb(psutil, process)
+            if with_child - alone > 0.15:
+                break
+            time.sleep(0.2)
+        assert with_child - alone > 0.15, (alone, with_child)
+    finally:
+        child.kill()
+        child.wait()

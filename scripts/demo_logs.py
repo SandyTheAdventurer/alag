@@ -28,6 +28,7 @@ def run(root, name, lr, seed, tags=(), note=None, diverge_at=None):
                 values = {
                     "train/loss": loss * (1 + rng.gauss(0, 0.06)),
                     "train/lr": lr * 0.5 * (1 + math.cos(math.pi * step / STEPS)),
+                    "train/tokens": step * 128 * 256,   # never goes down, so it can be the X axis
                 }
                 if step % 250 == 0:
                     values["val/loss"] = loss * 1.15 + rng.gauss(0, 0.02)
@@ -37,6 +38,8 @@ def run(root, name, lr, seed, tags=(), note=None, diverge_at=None):
                     logger.event("warmup done")
                 if step == 1500:
                     logger.event("unfreeze backbone", layers=4)
+                if step == 2000:
+                    logger.event("start of decay")
                 if step and step % 1000 == 0:
                     logger.checkpoint(f"checkpoints/{name}-{step}.pt", val_acc=round(values.get("val/acc", 0), 3))
                 if step % 1000 == 0:
@@ -51,6 +54,8 @@ def run(root, name, lr, seed, tags=(), note=None, diverge_at=None):
             logger.section("training", "train/loss", "train/lr")
             logger.section("validation", "val/loss", "val/acc")
             logger.pin("val/acc")
+            logger.overlay("loss: train vs val", "train/loss", "val/loss")
+            logger.hide("train/tokens")
     except FloatingPointError:
         pass
 

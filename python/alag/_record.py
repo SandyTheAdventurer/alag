@@ -106,4 +106,9 @@ def session(kind, folder, number):
     if visible is not None:
         record["cuda_visible_devices"] = visible
     record["packages"] = _packages()
+    from .logger import _ram_total_gb  # here, since logger imports this module
+
+    total = _ram_total_gb()
+    if total is not None:
+        record["ram_total_gb"] = round(total, 3)
     return record
