@@ -7,7 +7,7 @@ logs/
 ├── .trash/                # runs moved to trash from the viewer
 └── my-group/
     ├── flags.json         # targets shared by the group
-    ├── layout.json        # sections, pins, hidden charts, overlays and views shared by the group
+    ├── layout.json        # sections, pins, hidden charts, overlays and views set from code
     └── my-experiment/
         ├── config.json    # the experiment's settings
         ├── metrics.csv    # every scalar, appended as it is logged

@@ -20,7 +20,7 @@ alag path/to/logs --export report.html
 
 This writes one HTML file that opens in any browser, with no server or install. It opens on the most recently updated group, with its experiments selected. The [live demo](demo.html) on this site is one of these files.
 
-You can still select experiments, zoom, smooth, merge runs, open views, export charts, and look at samples, events, results and run records. It's a read-only snapshot, so it doesn't update, and notes, tags, flags, sections, pins and overlays can't be changed.
+You can still select experiments, zoom, smooth, merge runs, open views, export charts, and look at samples, events, results and run records. It's a read-only snapshot, so it doesn't update, and notes, tags and flags can't be changed. You can pin, hide and overlay charts, but the file opens as it was made next time.
 
 Archived runs are left out; `--include-archived` puts them in. Runs over 16 MB keep 20,000 points per metric, the lowest and highest of each stretch so spikes stay, and `alag` prints which runs were thinned. `--full` keeps every row.
 

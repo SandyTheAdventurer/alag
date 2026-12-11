@@ -6,6 +6,7 @@
 
 mod json;
 mod live;
+mod net;
 mod report;
 mod runs;
 mod series;
@@ -16,7 +17,7 @@ use std::collections::hash_map::RandomState;
 use std::fs::{self, File};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
-use std::net::{IpAddr, TcpListener, TcpStream, UdpSocket};
+use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
@@ -264,13 +265,30 @@ fn serve(root: PathBuf, port: Option<u16>, host: Option<IpAddr>) {
     match &token {
         None => println!("ALAG is serving {} at http://localhost:{port}", root.display()),
         Some(token) => {
-            let shown = if address.is_unspecified() { lan_address().unwrap_or(address) } else { address };
-            let shown = match shown {
-                IpAddr::V6(v6) => format!("[{v6}]"),
-                v4 => v4.to_string(),
-            };
-            println!("ALAG is serving {} read-only. Open this link on another computer:", root.display());
-            println!("  http://{shown}:{port}/?token={token}");
+            let mut shown = if address.is_unspecified() { net::addresses(address.is_ipv6()) } else { Vec::new() };
+            if shown.is_empty() {
+                shown.push((address, String::new()));
+            }
+            let links: Vec<(String, String)> = shown
+                .into_iter()
+                .map(|(ip, name)| {
+                    let host = match ip {
+                        IpAddr::V6(v6) => format!("[{v6}]"),
+                        v4 => v4.to_string(),
+                    };
+                    (format!("http://{host}:{port}/?token={token}"), name)
+                })
+                .collect();
+            let which = if links.len() == 1 { "this link" } else { "one of these links" };
+            println!("ALAG is serving {} read-only. Open {which} on another computer:", root.display());
+            let width = links.iter().map(|(link, _)| link.len()).max().unwrap_or(0);
+            for (link, name) in &links {
+                if name.is_empty() {
+                    println!("  {link}");
+                } else {
+                    println!("  {link:<width$}  ({name})");
+                }
+            }
             println!("Anyone with the link can see your experiments. It's plain HTTP, so use it on a network you trust.");
         }
     }
@@ -434,14 +452,6 @@ fn new_token() -> String {
         .collect()
 }
 
-/// This machine's address on its network. Connecting a UDP socket sends nothing;
-/// it only picks the network interface that traffic would leave from.
-fn lan_address() -> Option<IpAddr> {
-    let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-    socket.connect("192.0.2.1:9").ok()?;
-    Some(socket.local_addr().ok()?.ip())
-}
-
 pub(crate) fn now() -> f64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |d| d.as_secs_f64())
 }
@@ -568,8 +578,9 @@ fn find<'a>(params: &'a [(String, String)], key: &str) -> Result<&'a str, u16> {
         .ok_or(400)
 }
 
-/// Stores notes, tags, flags and chart layout. These files are the only ones the
-/// page can change, and only in folders that already exist.
+/// Stores notes, tags and flags. These files are the only ones the page can
+/// change, and only in folders that already exist. Chart layout isn't here: the
+/// page keeps its changes in the browser, and layout.json is the training code's.
 fn save(target: &str, root: &Path, body: &[u8]) -> Result<Reply, u16> {
     let (path, query) = target.split_once('?').unwrap_or((target, ""));
     let params = parse_query(query);
@@ -577,7 +588,6 @@ fn save(target: &str, root: &Path, body: &[u8]) -> Result<Reply, u16> {
     let file = match path {
         "/api/meta" => resolve(root, group, find(&params, "e")?)?.join("meta.json"),
         "/api/flags" if is_plain_name(group) => root.join(group).join("flags.json"),
-        "/api/layout" if is_plain_name(group) => root.join(group).join("layout.json"),
         _ => return Err(404),
     };
     if !file.parent().is_some_and(Path::is_dir) {
@@ -1142,13 +1152,15 @@ mod tests {
     }
 
     #[test]
-    fn page_can_save_layout_but_not_other_files() {
+    fn page_can_save_flags_but_not_layout_or_other_files() {
         let root = env::temp_dir().join(format!("alag-save-{}", process::id()));
         fs::create_dir_all(root.join("g")).unwrap();
-        assert!(save("/api/layout?g=g", &root, b"{}").is_ok());
-        assert!(root.join("g/layout.json").is_file());
-        assert!(save("/api/layout?g=..", &root, b"{}").is_err());
-        assert!(save("/api/layout?g=missing", &root, b"{}").is_err());
+        assert!(save("/api/flags?g=g", &root, b"[]").is_ok());
+        assert!(root.join("g/flags.json").is_file());
+        assert!(save("/api/flags?g=..", &root, b"[]").is_err());
+        assert!(save("/api/flags?g=missing", &root, b"[]").is_err());
+        assert!(save("/api/layout?g=g", &root, b"{}").is_err());
+        assert!(!root.join("g/layout.json").exists());
         assert!(save("/api/other?g=g", &root, b"{}").is_err());
         fs::remove_dir_all(&root).unwrap();
     }

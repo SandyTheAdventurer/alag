@@ -406,7 +406,7 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
 </dialog>
 <dialog id="latex" aria-labelledby="latextitle">
   <h2 id="latextitle">LaTeX figure</h2>
-  <p>Paste this into your document. The data is included, so there's no file to upload.</p>
+  <p id="latexnote">Paste this into your document. The data is included, so there's no file to upload.</p>
   <textarea id="latexcode" readonly spellcheck="false" aria-label="LaTeX code"></textarea>
   <div id="latexactions">
     <button id="copy">Copy</button>
@@ -465,7 +465,8 @@ const state = {
   version: 0,            // bumped whenever what the charts show changes
   meta: new Map(),       // experiment id -> {note, tags}
   flags: new Map(),      // group name -> [flag]
-  layouts: new Map(),    // group name -> layout.json, see readLayout
+  layouts: new Map(),    // group name -> what the charts follow: layout.json plus this browser's changes
+  baseLayouts: new Map(),   // group name -> layout.json as the training code left it
 };
 const experiments = new Map();   // id -> loaded data
 const signatures = {};           // tab -> what it last drew, so polling doesn't redraw for nothing
@@ -1018,7 +1019,9 @@ async function poll() {
       const flags = parseJSON(group.flags, []);
       if (JSON.stringify(flags) !== JSON.stringify(state.flags.get(group.name) ?? [])) flagsChanged = true;
       state.flags.set(group.name, flags);
-      const layout = readLayout(group.layout);
+      const base = readLayout(group.layout);
+      state.baseLayouts.set(group.name, base);
+      const layout = applyMine(base, mineOf(group.name));
       if (JSON.stringify(layout) !== JSON.stringify(state.layouts.get(group.name))) layoutChanged = true;
       state.layouts.set(group.name, layout);
       for (const item of group.experiments) state.meta.set(idOf(group.name, item.name), parseJSON(item.meta, {}));
@@ -1293,8 +1296,10 @@ async function removeFlag(flag) {
 }
 
 /* ---------- chart layout ---------- */
-// Keeps fields this page doesn't know, so a newer version's settings survive
-// when this page saves a pin.
+// layout.json holds what the training code set (logger.pin, overlay, view, ...).
+// Changes made on this page are personal: they stay in this browser, stored as
+// differences from that file, so nobody else's page changes, a shared link can
+// arrange charts too, and a pin the code adds later still shows up.
 function readLayout(text) {
   const raw = parseJSON(text, {});
   const layout = raw && typeof raw === "object" && !Array.isArray(raw) ? { ...raw } : {};
@@ -1325,16 +1330,122 @@ function sectionOf(metric) {
   const slash = metric.indexOf("/");
   return chosenSection(metric) || (slash > 0 ? metric.slice(0, slash) : "");
 }
+const SET_FIELDS = ["pinned", "pinned_sections", "hidden"];
+const NAMED_FIELDS = ["overlays", "views"];
+// {root folder: {group: changes}}, so two log folders on one port don't mix.
+const MINE = load("alag.mylayout", {});
+const mineOf = group => MINE[state.tree.root]?.[group] ?? {};
+const baseOf = group => state.baseLayouts.get(group) ?? readLayout("");
+function setMine(group, mine) {
+  const root = state.tree.root;
+  MINE[root] ??= {};
+  if (Object.keys(mine).length) MINE[root][group] = mine;
+  else delete MINE[root][group];
+  if (!Object.keys(MINE[root]).length) delete MINE[root];
+  save("alag.mylayout", MINE);
+}
+const hasMine = () => shownLayouts().some(([group]) => Object.keys(mineOf(group)).length);
+const strings = value => Array.isArray(value) ? value.filter(n => typeof n === "string") : [];
+const plain = value => value && typeof value === "object" && !Array.isArray(value) ? value : {};
+function applyMine(base, mine) {
+  const layout = structuredClone(base);
+  for (const field of SET_FIELDS) {
+    const change = plain(mine[field]), remove = strings(change.remove);
+    layout[field] = layout[field].filter(n => !remove.includes(n));
+    for (const n of strings(change.add)) if (!layout[field].includes(n)) layout[field].push(n);
+  }
+  for (const [metric, section] of Object.entries(plain(mine.sections))) {
+    if (typeof section === "string" && section) layout.sections[metric] = section;
+    else delete layout.sections[metric];
+  }
+  for (const field of NAMED_FIELDS) for (const [name, item] of Object.entries(plain(mine[field]))) {
+    const at = layout[field].findIndex(x => x.name === name);
+    if (!item || typeof item !== "object") { if (at >= 0) layout[field].splice(at, 1); }
+    else if (at >= 0) layout[field][at] = item;
+    else layout[field].push(item);
+  }
+  return layout;
+}
+function diffLayout(base, next) {
+  const mine = {};
+  for (const field of SET_FIELDS) {
+    const add = next[field].filter(n => !base[field].includes(n));
+    const remove = base[field].filter(n => !next[field].includes(n));
+    if (add.length || remove.length) mine[field] = { add, remove };
+  }
+  const sections = {};
+  for (const metric of new Set([...Object.keys(base.sections), ...Object.keys(next.sections)])) {
+    if ((next.sections[metric] ?? null) !== (base.sections[metric] ?? null)) sections[metric] = next.sections[metric] ?? null;
+  }
+  if (Object.keys(sections).length) mine.sections = sections;
+  for (const field of NAMED_FIELDS) {
+    const was = new Map(base[field].map(x => [x.name, x])), now = new Map(next[field].map(x => [x.name, x]));
+    const changes = {};
+    for (const name of new Set([...was.keys(), ...now.keys()])) {
+      if (JSON.stringify(was.get(name) ?? null) !== JSON.stringify(now.get(name) ?? null)) changes[name] = now.get(name) ?? null;
+    }
+    if (Object.keys(changes).length) mine[field] = changes;
+  }
+  return mine;
+}
 // Applies to every group on screen, like flags, so a comparison stays arranged.
-async function changeLayout(change) {
-  const changed = shownLayouts().map(([group, layout]) => {
+function changeLayout(change) {
+  for (const [group, layout] of shownLayouts()) {
     const next = structuredClone(layout);
     change(next);
     state.layouts.set(group, next);
-    return [group, next];
-  });
+    setMine(group, diffLayout(baseOf(group), next));
+  }
   render();
-  for (const [group, next] of changed) await post("/api/layout?g=" + encodeURIComponent(group), next);
+}
+function resetLayout() {
+  const before = shownLayouts().map(([group]) => [group, mineOf(group)]);
+  const restore = list => {
+    for (const [group, mine] of list) {
+      setMine(group, mine);
+      state.layouts.set(group, applyMine(baseOf(group), mine));
+    }
+    renderCharts.signature = null;
+    render();
+  };
+  restore(before.map(([group]) => [group, {}]));
+  showNotice("Charts are back to the layout from your code.", () => restore(before));
+}
+// Python lines that make this browser's changes part of the training code,
+// so they show for everyone and in every browser.
+function layoutCode() {
+  const add = [], drop = [];
+  const q = text => JSON.stringify(text);
+  const push = (list, line) => { if (!list.includes(line)) list.push(line); };
+  for (const [group] of shownLayouts()) {
+    const mine = mineOf(group), base = baseOf(group);
+    const call = { pinned: "pin", pinned_sections: "pin_section", hidden: "hide" };
+    for (const field of SET_FIELDS) {
+      const change = plain(mine[field]);
+      if (strings(change.add).length) push(add, `logger.${call[field]}(${strings(change.add).map(q).join(", ")})`);
+      for (const n of strings(change.remove)) push(drop, `logger.${call[field]}(${q(n)})`);
+    }
+    const bySection = new Map();
+    for (const [metric, section] of Object.entries(plain(mine.sections))) {
+      if (section) bySection.set(section, [...(bySection.get(section) ?? []), metric]);
+      else if (base.sections[metric]) push(drop, `logger.section(${q(base.sections[metric])}, ${q(metric)})`);
+    }
+    for (const [section, metrics] of bySection) push(add, `logger.section(${q(section)}, ${metrics.map(q).join(", ")})`);
+    for (const [name, o] of Object.entries(plain(mine.overlays))) {
+      if (o) push(add, `logger.overlay(${[name, ...o.metrics].map(q).join(", ")}${o.normalize ? ", normalize=True" : ""})`);
+      else push(drop, `logger.overlay(${q(name)}, ...)`);
+    }
+    for (const [name, v] of Object.entries(plain(mine.views))) {
+      if (v) push(add, `logger.view(${[name, ...v.charts].map(q).join(", ")})`);
+      else push(drop, `logger.view(${q(name)}, ...)`);
+    }
+  }
+  let code = add.join("\n") + "\n";
+  if (drop.length) {
+    code += "\n# Your code already does these, and this browser undid them. Remove them from your script:\n"
+      + drop.map(line => "# " + line).join("\n") + "\n";
+  }
+  return code;
 }
 function togglePin(name) {
   const pin = !isPinned(name);
@@ -2266,8 +2377,14 @@ function toLatex(chart) {
   return out.join("\n") + "\n";
 }
 function showLatex(chart) {
+  showCode("LaTeX figure", "Paste this into your document. The data is included, so there's no file to upload.", "LaTeX code", toLatex(chart));
+}
+function showCode(title, note, label, code) {
   const dialog = $("latex");
-  $("latexcode").value = toLatex(chart);
+  $("latextitle").textContent = title;
+  $("latexnote").textContent = note;
+  $("latexcode").setAttribute("aria-label", label);
+  $("latexcode").value = code;
   $("copied").textContent = "";
   dialog.showModal();
   $("latexcode").select();
@@ -2454,16 +2571,14 @@ function setTools(chart) {
   };
   const overlay = def.kind === "overlay";
   chart.canvas.setAttribute("aria-label", (overlay ? "Line chart of " + def.metrics.join(", ") : "Line chart of " + name) + ". Arrow keys read the values.");
-  if (!READONLY) {
-    tool(isPinned(name) ? "Unpin" : "Pin", () => togglePin(name));
-    tool(isHidden(name) ? "Unhide" : "Hide", () => toggleIn("hidden", name));
-  }
+  tool(isPinned(name) ? "Unpin" : "Pin", () => togglePin(name));
+  tool(isHidden(name) ? "Unhide" : "Hide", () => toggleIn("hidden", name));
   // Everything else is under one button, so each chart shows its name, not ten buttons.
   const wrap = el("div", "toolmenu");
   const more = el("button", "tool more");
   more.append(icon("more"));
   more.setAttribute("aria-label", "More for " + name);
-  more.title = "More: " + (READONLY ? "" : overlay ? "edit, normalize, delete, " : "section, flag, overlay, ") + "download";
+  more.title = "More: " + (overlay ? "edit, normalize, delete, " : READONLY ? "section, overlay, " : "section, flag, overlay, ") + "download";
   const menu = el("div", "popover toolpop");
   menu.hidden = true;
   menu.id = "menu-" + (++menuCount);
@@ -2478,7 +2593,7 @@ function setTools(chart) {
   };
   const fill = () => {
     menu.replaceChildren();
-    if (!READONLY) {
+    {
       if (overlay) {
         item(menu, "Edit metrics…", chart.openPicker, "Add or remove metrics");
         item(menu, "Normalize", () => changeOverlay(def.name, o => { o.normalize = !o.normalize; }), "Scale each line to 0–1 so metrics of different size can be compared")
@@ -2490,7 +2605,7 @@ function setTools(chart) {
         }, "Its metrics keep their own charts");
       } else {
         item(menu, "Move to section…", chart.toggleSection);
-        item(menu, "Flag a target…", () => { chart.flagForm.hidden = !chart.flagForm.hidden; }, "Mark a value this metric should reach by a step");
+        if (!READONLY) item(menu, "Flag a target…", () => { chart.flagForm.hidden = !chart.flagForm.hidden; }, "Mark a value this metric should reach by a step");
         item(menu, "Overlay other metrics…", chart.openPicker, "Draw other metrics on this chart");
       }
     }
@@ -2645,7 +2760,7 @@ function renderCharts() {
   const total = view ? view.charts.filter(n => defs.has(n)).length : defs.size - (state.showHidden ? 0 : hidden.length);
   const count = blocks.reduce((n, block) => n + block[2].length, 0);
   const signature = JSON.stringify([blocks, [...defs.values()], view?.name, hidden.length, state.showHidden, state.chartFilter,
-    blocks.map(b => Array.isArray(b[0]) ? b[0].map(h => h.section && isSectionPinned(h.section)) : b[1] && isSectionPinned(b[1])), list.length]);
+    blocks.map(b => Array.isArray(b[0]) ? b[0].map(h => h.section && isSectionPinned(h.section)) : b[1] && isSectionPinned(b[1])), list.length, hasMine()]);
 
   if (signature !== renderCharts.signature || !content.querySelector(".charts, .empty")) {
     renderCharts.signature = signature;
@@ -2655,11 +2770,9 @@ function renderCharts() {
       const all = el("button", "link", "Show all charts");
       all.onclick = () => openView(null);
       line.append(el("strong", "", "View: " + view.name));
-      if (!READONLY) {
-        const remove = el("button", "link", "Delete view");
-        remove.onclick = () => { changeLayout(layout => { layout.views = layout.views.filter(v => v.name !== view.name); }); openView(null); };
-        line.append(remove);
-      }
+      const remove = el("button", "link", "Delete view");
+      remove.onclick = () => { changeLayout(layout => { layout.views = layout.views.filter(v => v.name !== view.name); }); openView(null); };
+      line.append(remove);
       line.append(all);
       content.append(line);
     }
@@ -2687,13 +2800,13 @@ function renderCharts() {
         heading.forEach(({ name, section: part }, i) => {
           if (i) h.append(el("span", "sep", "·"));
           h.append(el("span", "", name));
-          if (part && !READONLY) h.append(pinButton(part));
+          if (part) h.append(pinButton(part));
         });
         content.append(h);
       } else if (heading && !plainOther) {
         const h = el("h2", "sectionhead");
         h.append(el("span", "", heading));
-        if (section && !READONLY) h.append(pinButton(section));
+        if (section) h.append(pinButton(section));
         content.append(h);
       }
       const grid = el("div", "charts");
@@ -2715,6 +2828,17 @@ function renderCharts() {
       const toggle = el("button", "link", state.showHidden ? "Hide them" : "Show");
       toggle.onclick = () => { state.showHidden = !state.showHidden; render(); };
       line.append(document.createTextNode((hidden.length === 1 ? "1 hidden chart" : hidden.length + " hidden charts") + " · "), toggle);
+      content.append(line);
+    }
+    if (hasMine()) {
+      const line = el("div", "hiddenline mineline");
+      const reset = el("button", "link", "Reset");
+      reset.title = "Drop this browser's changes and go back to the layout from your code";
+      reset.onclick = resetLayout;
+      const copy = el("button", "link", "Copy as code");
+      copy.title = "Python lines that make these changes part of your training script";
+      copy.onclick = () => showCode("Layout as code", "Add these lines to your training script, after creating the logger. The layout then shows for everyone, in every browser.", "Python code", layoutCode());
+      line.append(document.createTextNode("Your layout changes are kept in this browser. "), reset, document.createTextNode(" · "), copy);
       content.append(line);
     }
     for (const key of [...charts.keys()]) if (!keep.has(key)) { charts.delete(key); state.picked.delete(key); }
@@ -2748,12 +2872,10 @@ function renderImages() {
     const step = steps[index];
 
     const heading = el("h2", "imagehead", name);
-    if (!READONLY) {
-      const pin = el("button", "tool", isPinned(name) ? "Unpin" : "Pin");
-      pin.setAttribute("aria-label", (isPinned(name) ? "Unpin " : "Pin ") + name);
-      pin.onclick = () => togglePin(name);
-      heading.append(pin);
-    }
+    const pin = el("button", "tool", isPinned(name) ? "Unpin" : "Pin");
+    pin.setAttribute("aria-label", (isPinned(name) ? "Unpin " : "Pin ") + name);
+    pin.onclick = () => togglePin(name);
+    heading.append(pin);
     content.append(heading);
     const scrub = el("div", "scrub");
     const slider = el("input");
@@ -3918,7 +4040,6 @@ $("closehelp").onclick = () => $("help").close();
 // depend on the selected runs up to date.
 function syncControls() {
   for (const node of document.querySelectorAll("[data-tabs]")) node.hidden = !node.dataset.tabs.split(" ").includes(state.tab);
-  if (READONLY) $("select").hidden = true;
   $("reset").hidden = state.tab !== "charts" || !state.zoom;
   const none = !selectedExperiments().length;
   for (const id of ["smooth", "logy", "eventsbtn", "merge", "select", "chartfilter", "view"]) $(id).disabled = none;

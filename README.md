@@ -120,7 +120,7 @@ Experiments are organized into groups. Each experiment is a plain folder inside 
 logs/
 └── my-group/
     ├── flags.json         # targets shared by the group
-    ├── layout.json        # sections, pins, overlays and views shared by the group
+    ├── layout.json        # sections, pins, overlays and views set from code
     └── my-experiment/
         ├── config.json    # the experiment's settings
         ├── metrics.csv    # every scalar, appended as it is logged
@@ -204,7 +204,7 @@ Each chart's **⋯** menu has **SVG**, **PNG**, **PDF**, **CSV** and **LaTeX** d
 
 `alag --export report.html` writes one HTML file that opens in any browser, with no server or install. It opens on the most recently updated group, with its experiments selected.
 
-You can still select experiments, zoom, smooth, merge runs and export charts. It's a read-only snapshot, so it doesn't update, and notes, tags, flags, sections and pins can't be changed. Archived runs are left out unless you pass `--include-archived`.
+You can still select experiments, zoom, smooth, merge runs and export charts. It's a read-only snapshot, so it doesn't update, and notes, tags and flags can't be changed. You can rearrange charts, but the file opens as it was made next time. Archived runs are left out unless you pass `--include-archived`.
 
 The file contains everything in the log folder, including every group, config, note and image. To share only part of it, export a folder with just those groups. Runs with many images can make the file large.
 

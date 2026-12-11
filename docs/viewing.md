@@ -18,11 +18,14 @@ alag --host 0.0.0.0
 ```
 
 ```
-ALAG is serving logs read-only. Open this link on another computer:
-  http://192.168.1.20:6100/?token=6f1c...
+ALAG is serving logs read-only. Open one of these links on another computer:
+  http://192.168.1.20:6100/?token=6f1c...  (wlan0)
+  http://10.8.0.4:6100/?token=6f1c...      (tailscale0)
 ```
 
-Only the link works: the token in it is new each time. In this mode nothing can be changed: notes, tags, flags, sections, pins and trash are turned off.
+There's a link for each network the machine is on (Wi-Fi, Ethernet, a VPN), so pick the one the other computer shares. On Windows only one link is shown. Only these links work: the token in them is new each time.
+
+On these links nothing in the logs folder can be changed: notes, tags, flags and trash are turned off. Pins, sections, hidden charts, overlays and views still work, because they're kept in the browser (see [below](#sections-pins-hidden-charts-and-views)).
 
 !!! warning
     It's plain HTTP, so anyone on the same network who sees the link can read your experiments. Use it at home or on a network you trust.
@@ -120,6 +123,17 @@ Charts are grouped into sections by the part of the metric name before the first
 The page shows a view if one is open. Otherwise it shows pinned charts, pinned sections, overlays, the other sections, then the hidden-charts line.
 
 All of these apply to the whole group, so they stay in place when you compare its experiments.
+
+### Your layout and the code's layout
+
+What you set from code (`logger.pin`, `logger.section`, `logger.hide`, `logger.overlay`, `logger.view`) is saved in the group's `layout.json` and shows for everyone. What you change in the viewer is yours: it's kept in this browser, on top of the code's layout, and never written to the logs folder. So it works on shared links too, and nobody else's page changes. A chart your code pins later still shows up pinned, unless you've unpinned it.
+
+When you've changed anything, a line at the end of the Charts tab says so, with two buttons:
+
+- **Reset** drops your changes and goes back to the code's layout. **Undo** in the notice brings them back.
+- **Copy as code** gives the `logger.pin(...)`, `logger.overlay(...)` and other lines that make your changes part of the training script, so they show for everyone and in every browser. Things you undid that the code sets, such as unpinning a chart the code pins, are listed as lines to remove from your script.
+
+Browser storage belongs to one address and one browser: `localhost:6100` and `192.168.1.20:6100` keep separate layouts. Use **Copy as code** for an overlay or view you want to keep.
 
 ## Overlays
 
