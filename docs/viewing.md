@@ -35,9 +35,13 @@ ssh -L 6100:localhost:6100 my-server
 
 ## Comparing runs
 
-A panel on the left lists your groups and the experiments inside them. Select experiments to compare them: each metric gets one chart, with a line for every selected experiment. The filter box searches names, tags and notes.
+A panel on the left lists your groups and the experiments inside them. Select experiments to compare them: each metric gets one chart, with a line for every selected experiment. The filter box searches names, tags and notes. **Alt**-click a run to show it alone, and **Shift**-click to select every run from the last one you clicked. On a phone the list opens from the **Runs** button.
 
-Each run shows its [state](watching.md): **live**, **stalled**, **NaN**, **log error**, **killed** or **failed**. Hover over a run's name for details, such as its step and ETA.
+The page opens on the newest run's group. A group of more than 8 runs opens on its newest run, with a button to show the rest.
+
+Each run shows its [state](watching.md): **live**, **done**, **stalled**, **NaN**, **log error**, **killed** or **failed**. Hover over a run's name for details, such as its step and ETA.
+
+Runs 1 to 4 are drawn as solid lines and runs 5 to 8 as dashed ones, so lines can be told apart by more than color.
 
 Above the charts (the bar only shows what applies to the open tab):
 
@@ -45,13 +49,21 @@ Above the charts (the bar only shows what applies to the open tab):
 - **Smoothing** applies an exponential moving average. The raw line stays faintly behind it.
 - **X axis** is the step, the time since the run started, or any metric that never goes down, such as tokens seen.
 - **Log Y** uses a logarithmic y-axis.
-- **Events ▾** chooses which events are drawn on the charts (see below).
+- **Events** chooses which events are drawn on the charts (see below).
 - **Merge** draws runs as one line with a band (see below).
 - **View** opens a saved view, and **Select** selects charts to pin, hide, overlay or save as a view.
 
 These settings are remembered in your browser.
 
-Drag across a chart to zoom in. Double-click or press **Reset zoom** to zoom out. Hover to read every run's value at that point.
+Drag across a chart to zoom in. Double-click or press **Reset zoom** to zoom out. Hover to read every run's value at that point, or click a chart and use the arrow keys, which a screen reader reads out. **Home** and **End** jump to the ends.
+
+Each chart has **Pin** and **Hide** buttons. The **⋯** button holds the rest: **Move to section**, **Flag a target**, **Overlay other metrics** (or **Edit metrics**, **Normalize** and **Delete overlay** on an overlay) and the downloads.
+
+When one line runs far above or below the others, like a run that diverged, the chart is scaled to the rest so they don't flatten. A small arrow marks where the line leaves the chart, and a note under the title names it, with **Show all** and **Use Log Y**. A line that is apart from the others from the start, such as a higher learning rate, is drawn in full.
+
+A run that failed, was killed or hit NaN ends with a cross at its last value, and the tooltip says where it ended.
+
+Press **Help** at the top of the run list for the keyboard shortcuts.
 
 ## Tabs
 
@@ -60,27 +72,32 @@ Drag across a chart to zoom in. Double-click or press **Reset zoom** to zoom out
 - **Samples**: text samples, compared across runs (see below).
 - **Events**: every event, text line and checkpoint, newest first, with its clock time.
 - **Results**: the best and latest value of each metric beside the settings that differ (see below).
-- **Hyperparameters**: each setting in the runs' `config`. Settings that differ come first, in bold. Click a setting to sort the runs by it, or tick **Only what differs** to hide the rest.
-- **Run**: how each run was made, compared the same way, with each session, its traceback if it failed, and its uncommitted changes.
+- **Hyperparameters**: each setting in the runs' `config`. Settings that differ come first, in bold. Click a setting to sort the runs by it, or tick **Only what differs** to hide the rest; the values every run shares are then listed in a fold-out under the table.
+- **Run**: how each run was made, compared the same way, with each session, its traceback if it failed, and its uncommitted changes. It starts with **Only what differs** ticked.
 - **Notes**: edit each run's tags and note, archive the run, or move it to trash.
 
 ### Table layouts
 
 Results, Hyperparameters and Run have a **Layout** switch:
 
+- **Auto**, the default: Tall when there are more settings than runs, and Wide otherwise.
 - **Wide**: a row per run and a column per setting.
 - **Tall**: a column per run and a row per setting. This suits a few runs with many settings.
 - **Cards**: a small table for each run.
 
-Until you pick one, the table is Tall when there are more settings than runs, and Wide otherwise. Your choice is remembered for each tab.
+Your choice is remembered for each tab.
 
 ## Results
 
-The **Results** tab has a row for each run, the settings that differ, and for each metric the best and the latest value. Click a column to sort by it.
+The **Results** tab has a row for each run with its status and the last step it reached, the settings that differ, and for each metric the best and the latest value.
+
+Runs are ranked by the main metric: the first `val`, `test` or `eval` metric whose direction is known, best first. Pick another with **Sort runs by**, or click a column.
 
 Best means lowest or highest: ALAG guesses from the name (`loss` and `err` lower, `acc`, `f1` and `bleu` higher). For other names, say which with `logger.goal("my_metric", "max")`; metrics it can't tell only show the latest value.
 
-The best value of each metric among the runs is bold. Pick a **Baseline** to show every other run's difference from it, in green when better and red when worse. **Copy Markdown** and **Copy LaTeX** copy the table as laid out on screen (Cards copy like Tall), for a notes file or a paper.
+The best value of each metric among the runs is bold, and so is any value that shows the same. A run that failed, was killed or hit NaN is greyed out and never counted as best, since its numbers stop early. Pick a **Baseline** to show every other run's difference from it, marked better or worse, for metrics whose direction is known. **Copy Markdown** and **Copy LaTeX** copy the table as laid out on screen (Cards copy like Tall), for a notes file or a paper.
+
+Large numbers are shortened, such as 34.4M tokens.
 
 ## Samples
 
@@ -92,10 +109,10 @@ Below it, pick a case to see its input and expected answer once, then each run's
 
 ## Sections, pins, hidden charts and views
 
-Charts are grouped into sections by the part of the metric name before the first slash, so `val/loss` goes under `val` and `system/cpu_percent` goes under `system`. To choose a section yourself, use **Section** on a chart or `logger.section`.
+Charts are grouped into sections by the part of the metric name before the first slash, so `val/loss` goes under `val` and `system/cpu_percent` goes under `system`. To choose a section yourself, use **Move to section** in a chart's **⋯** menu, or `logger.section`. Sections with one chart each share a row.
 
 - **Pin** on a chart or image, or `logger.pin`, moves it to the top of its tab.
-- **Pin section** beside a section's heading, or `logger.pin_section`, moves the whole section up. Metrics logged into it later are pinned too.
+- **Pin** beside a section's heading, or `logger.pin_section`, moves the whole section up. Metrics logged into it later are pinned too.
 - **Hide** on a chart, or `logger.hide`, moves it out of the way. The end of the page says how many are hidden, with a button to show them.
 - **Select** turns on select mode: click charts to select them, then **Pin**, **Overlay**, **Hide** or **Save as view** in the bar at the bottom. Esc leaves select mode.
 - A **view** is a named list of charts, shown in that order and nothing else. Open one from the **View** menu. Make one in select mode or with `logger.view("paper", "val/loss", "val/acc")`.
@@ -106,21 +123,20 @@ All of these apply to the whole group, so they stay in place when you compare it
 
 ## Overlays
 
-An overlay draws several metrics on one chart, such as training and validation loss. Make one with **Overlay** on a chart, by selecting charts and pressing **Overlay**, or with `logger.overlay("loss", "train/loss", "val/loss")`. Overlays have their own section, and the metrics keep their own charts.
+An overlay draws several metrics on one chart, such as training and validation loss. Make one with **Overlay other metrics** in a chart's **⋯** menu, by selecting charts and pressing **Overlay**, or with `logger.overlay("loss", "train/loss", "val/loss")`. Overlays have their own section, and the metrics keep their own charts.
 
-- With one run, each metric gets its own color, up to 8.
-- With several runs, color shows the run as everywhere else, and the line style shows the metric: solid, dashed, dotted, dash-dot. That allows up to 4 metrics. The key under the title says which is which.
+- Color shows the run, as on every other chart, and the line style shows the metric: solid, dashed, dotted, dash-dot. That allows up to 4 metrics. The key under the title says which is which.
 - There is one y-axis. **Normalize** scales each line to 0–1 within the visible range, for metrics of different size. The tooltip still shows real values.
-- **Edit** adds or removes metrics, and **Delete** removes the overlay.
+- **Edit metrics** adds or removes metrics, and **Delete overlay** removes it, with **Undo** for a few seconds.
 
 ## Event lines
 
-Events from `logger.event` are drawn as dashed lines with their names at the top of the chart. When names would overlap they move to a second row, and the tooltip lists any left out.
+Events from `logger.event` are drawn as dashed lines with their names at the top of the chart. When names would overlap they move to a second or third row, and the tooltip lists any left out.
 
 - Color shows the run. When two or more runs have the same event at the same place, such as "start of decay" in a sweep, it's drawn once in grey, and the tooltip names the runs.
 - Checkpoints are short ticks along the bottom.
 - Resumed runs get a thin grey line labelled "resumed", and a failure gets a line labelled "failed".
-- **Events ▾** turns each event name, checkpoints and resumes on or off.
+- **Events** turns each event name, checkpoints and resumes on or off.
 
 SVG, PNG, PDF and LaTeX exports include the lines.
 
@@ -135,13 +151,13 @@ Smoothing is applied to each run before merging. The Results table merges the sa
 
 ## Flags
 
-A flag sets a target, such as "`val/loss` should go below 0.5 by step 1,000". Set one with `logger.flag`, or with **Flag** on a chart, where clicking the chart fills in the values.
+A flag sets a target, such as "`val/loss` should go below 0.5 by step 1,000". Set one with `logger.flag`, or with **Flag a target** in a chart's **⋯** menu, where clicking the chart fills in the values.
 
-The flag is drawn on the chart, and each experiment in the group is listed as reached, missed or not yet. Verdicts use the line as plotted, so they follow your smoothing and seed settings.
+The flag is drawn on the chart. Under the chart, one line says how many runs reached it; open it to see each run as reached, missed or not yet. Verdicts use the line as plotted, so they follow your smoothing and seed settings.
 
 ## Archiving runs
 
-Archiving hides a run you don't need to see any more, without moving or deleting anything. In the **Notes** tab, click **Archive** under a run, or select several runs and use **Archive the selected runs**. From Python, call `logger.archive()` or `alag.archive("logs/my-group/old-*")`. From a terminal:
+Archiving hides a run you don't need to see any more, without moving or deleting anything. In the **Notes** tab, click **Archive** under a run, or select several runs and use **Archive all selected runs** at the end of the page. A notice offers **Undo** for a few seconds. From Python, call `logger.archive()` or `alag.archive("logs/my-group/old-*")`. From a terminal:
 
 ```sh
 alag archive logs/my-group/old-run logs/other-group

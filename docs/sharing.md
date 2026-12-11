@@ -2,7 +2,7 @@
 
 ## Exporting charts
 
-Each chart has **SVG**, **PNG**, **PDF**, **CSV** and **LaTeX** buttons. Exports use a white background and match the current view, including every selected experiment, smoothing, zoom, log scale, flags and event lines. An overlay's CSV has a `metric` column, and always holds real values, even when the chart is normalized.
+Each chart's **⋯** menu has **SVG**, **PNG**, **PDF**, **CSV** and **LaTeX** downloads. Exports use a white background and match the current view, including every selected experiment, smoothing, zoom, log scale, flags and event lines. An overlay's CSV has a `metric` column, and always holds real values, even when the chart is normalized.
 
 **LaTeX** gives you a `pgfplots` figure to copy and paste. The data is included, so there's no file to upload, but long runs are thinned to keep it small enough for pdflatex. Your document needs:
 
