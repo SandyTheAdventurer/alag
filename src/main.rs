@@ -41,7 +41,7 @@ fn cache() -> &'static series::Cache {
 const TRASH: &str = ".trash";
 /// Run files the page can read as text, besides metrics.csv.
 const JSON_FILES: [&str; 3] = ["config.json", "run.json", "meta.json"];
-const LINE_FILES: [&str; 3] = ["metrics.csv", "samples.jsonl", "events.jsonl"];
+const LINE_FILES: [&str; 4] = ["metrics.csv", "samples.jsonl", "events.jsonl", "histograms.jsonl"];
 
 const HELP: &str = "Serve ALAG experiments, check on runs, and wait for them to end.
 
@@ -1009,11 +1009,12 @@ fn exported_experiment(root: &Path, group: &Path, dir: &Path, thin: bool) -> Opt
         })
         .collect();
     Some(format!(
-        r#"{}:{{"metrics":{},"samples":{},"events":{},"config":{},"run":{},"meta":{},"diffs":{{{}}},"images":[{}]}}"#,
+        r#"{}:{{"metrics":{},"samples":{},"events":{},"histograms":{},"config":{},"run":{},"meta":{},"diffs":{{{}}},"images":[{}]}}"#,
         quote(&format!("{}/{}", file_name(group), file_name(dir))),
         quote(&if thin { thinned_metrics(&dir.join("metrics.csv"), EXPORT_POINTS) } else { complete_lines(&dir.join("metrics.csv")) }),
         quote(&complete_lines(&dir.join("samples.jsonl"))),
         quote(&complete_lines(&dir.join("events.jsonl"))),
+        quote(&complete_lines(&dir.join("histograms.jsonl"))),
         quote(&read_text(&dir.join("config.json"))),
         quote(&read_text(&dir.join("run.json"))),
         quote(&read_text(&dir.join("meta.json"))),

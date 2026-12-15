@@ -13,6 +13,7 @@ logs/
         ├── metrics.csv    # every scalar, appended as it is logged
         ├── samples.jsonl  # text samples, one JSON object per line
         ├── events.jsonl   # events, text lines and checkpoints
+        ├── histograms.jsonl  # histograms, one per line, with bin counts
         ├── status.json    # running, finished or failed, with a heartbeat
         ├── run.json       # how the run was made, one entry per session
         ├── git-1.diff     # uncommitted changes when session 1 started

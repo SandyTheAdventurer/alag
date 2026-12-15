@@ -34,6 +34,10 @@ def run(root, name, lr, seed, tags=(), note=None, diverge_at=None):
                     values["val/loss"] = loss * 1.15 + rng.gauss(0, 0.02)
                     values["val/acc"] = min(0.97, 0.1 + 0.85 * progress) - floor / 3 + rng.gauss(0, 0.005)
                 logger.log(values, step=step)
+                if step % 250 == 0:   # weights settle and drift as training goes on
+                    spread = 0.04 + 0.3 * (1 - progress) * min(lr / 1e-3, 3)
+                    weights = [rng.gauss(0.02 * progress, spread) for _ in range(400)]
+                    logger.log_histogram("weights/fc", weights, step=step)
                 if step == 300:
                     logger.event("warmup done")
                 if step == 1500:

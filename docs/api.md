@@ -4,7 +4,7 @@
 from alag import ALAG
 ```
 
-## `ALAG(group, experiment, config=None, root="logs", tags=None, note=None, system_metrics=False, resume=False, total_steps=None, stall_after=None, record=True)`
+## `ALAG(group, experiment, config=None, root="logs", tags=None, note=None, system_metrics=False, resume=False, total_steps=None, stall_after=None, record=True, all_ranks=False)`
 
 Starts logging one run to `<root>/<group>/<experiment>/`.
 
@@ -21,22 +21,26 @@ Starts logging one run to `<root>/<group>/<experiment>/`.
 | `total_steps` | The last step, for an ETA. |
 | `stall_after` | Seconds without `log()` before the run counts as stalled. |
 | `record` | Save how the run was made in `run.json`. |
+| `all_ranks` | In a multi-process job, log from every process, not only rank 0. Ranks after 0 log to `<experiment>-rank<N>`. |
 
 `group` and `experiment` can't be empty, `.` or `..`, or contain slashes.
 
-Attributes: `logger.path` is the run's folder, and `logger.experiment` is the name actually used.
+Attributes: `logger.path` is the run's folder, `logger.experiment` is the name actually used, and `logger.rank` is the process's rank. On ranks after 0, `ALAG(...)` gives a logger whose calls do nothing, and `logger.path` is `None`.
 
 ## Methods
 
 | Method | What it does |
 |---|---|
 | `log(metrics, step=None)` | Queue a dictionary of scalars. Without `step`, counts up from the last step. |
-| `log_image(name, image, step=None)` | Save an image from a file path or a matplotlib figure. Without `step`, uses the last logged step. |
+| `log_image(name, image, step=None, dataformats=None)` | Save an image from a file path, a matplotlib figure, a PIL image, or an array or tensor (`HWC`, `CHW` or `HW`). Without `step`, uses the last logged step. |
+| `log_histogram(name, values, step=None, bins=64)` | Log the spread of a tensor, array or list, drawn as a median with bands. |
+| `watch(model, every=100, log="gradients")` | Log histograms of a PyTorch model's gradients (`"gradients"`), weights (`"parameters"`) or both (`"all"`) every `every` training passes, plus the total gradient norm. |
 | `log_sample(kind, input, output, expected=None, wrong=None, case=None, step=None)` | Save a text sample with its wrong part marked. |
 | `event(name, step=None, **details)` | Record an event, shown as a marker on the charts. |
 | `text(message, step=None)` | Record a line of text. |
 | `checkpoint(path, step=None, **metrics)` | Record a saved checkpoint, with optional scores. |
 | `progress(total_steps)` | Set the last step, for an ETA. |
+| `add_config(values)` | Add settings to the run's config. |
 | `goal(metric, direction)` | Say whether `"min"` or `"max"` is best, for the results table. |
 | `tag(*tags)` | Add tags. |
 | `note(text)` | Set the note, replacing any earlier one. |
@@ -60,6 +64,22 @@ Opens an existing run's folder to add to it, such as `ALAG.attach("logs/my-group
 ## `alag.archive(*paths, include_live=False)` and `alag.unarchive(*paths)`
 
 Archive or unarchive runs by folder, group folder or pattern, such as `alag.archive("logs/sweep/lr-*")`. Runs still running are skipped unless `include_live=True`. Returns the run folders changed.
+
+## `alag.load(path="logs", include_archived=False)`
+
+Reads a run, a group or a whole logs folder into a pandas DataFrame, a row per run and step. See [Reading runs in code](integrations.md#reading-runs-in-code).
+
+## `alag.show(root="logs", port=6100, height=650)`
+
+Shows the viewer in a notebook cell, starting the server once per folder. See [Notebooks](integrations.md#notebooks).
+
+## `alag.SummaryWriter(log_dir=None, comment="", **kwargs)`
+
+Takes the same calls as TensorBoard's `SummaryWriter`. See [Coming from TensorBoard](integrations.md#coming-from-tensorboard).
+
+## Framework integrations
+
+`alag.lightning.ALAGLogger(group, experiment=None, root="logs", **kwargs)`, `alag.huggingface.ALAGCallback(group=None, experiment=None, root="logs", **kwargs)` and `alag.keras.ALAGCallback(group, experiment="keras", root="logs", log_every=None, **kwargs)`. Extra keyword arguments go to `ALAG`. See [Frameworks and notebooks](integrations.md).
 
 ## `alag` command
 

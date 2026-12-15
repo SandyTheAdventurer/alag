@@ -50,10 +50,11 @@ Above the charts (the bar only shows what applies to the open tab):
 
 - **Filter charts** keeps the charts whose names match. Press `/` to jump to it. Words must all match, `-word` leaves names out, and `/regex/` uses a regular expression.
 - **Smoothing** applies an exponential moving average. The raw line stays faintly behind it.
-- **X axis** is the step, the time since the run started, or any metric that never goes down, such as tokens seen.
+- **X axis** is the step, the **Elapsed time** since the run started, the **Clock time** (to see which runs overlapped, or where one paused), or any metric that never goes down, such as tokens seen.
 - **Log Y** uses a logarithmic y-axis.
 - **Events** chooses which events are drawn on the charts (see below).
 - **Merge** draws runs as one line with a band (see below).
+- Charts marked **median and spread** are [histograms](logging.md#histograms): each run's median, with bands for the middle 68% and 96% when three or fewer runs are shown.
 - **View** opens a saved view, and **Select** selects charts to pin, hide, overlay or save as a view.
 
 These settings are remembered in your browser.
@@ -75,7 +76,7 @@ Press **Help** at the top of the run list for the keyboard shortcuts.
 - **Samples**: text samples, compared across runs (see below).
 - **Events**: every event, text line and checkpoint, newest first, with its clock time.
 - **Results**: the best and latest value of each metric beside the settings that differ (see below).
-- **Hyperparameters**: each setting in the runs' `config`. Settings that differ come first, in bold. Click a setting to sort the runs by it, or tick **Only what differs** to hide the rest; the values every run shares are then listed in a fold-out under the table.
+- **Hyperparameters**: each setting in the runs' `config`. Settings that differ come first, in bold. Click a setting to sort the runs by it, or tick **Only what differs** to hide the rest; the values every run shares are then listed in a fold-out under the table. Under it, **Setting against result** plots one setting against one metric, a point per run, such as `lr` against the best `val/loss`. Numbers that span 20 times or more, like learning rates, get a log scale; text settings such as the optimizer are spread out as categories.
 - **Run**: how each run was made, compared the same way, with each session, its traceback if it failed, and its uncommitted changes. It starts with **Only what differs** ticked.
 - **Notes**: edit each run's tags and note, archive the run, or move it to trash.
 

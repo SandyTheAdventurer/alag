@@ -231,6 +231,17 @@ h2.sectionhead { display: flex; align-items: baseline; gap: 8px; }
 #pickbar button:disabled { opacity: .5; cursor: default; }
 #pickbar input { width: 130px; padding: 2px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--surface); }
 .hiddenline { margin: 16px 0 0; color: var(--text-2); font-size: 13px; }
+.histnote { font-weight: 400; color: var(--text-3); font-size: 12px; margin-left: 6px; }
+.hyperplot { margin: 28px 0 22px; }
+.hyperplot .controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 6px 0 4px; font-size: 13px; color: var(--text-2); }
+.hyperplot svg { display: block; width: 100%; max-width: 760px; height: auto; overflow: visible; }
+.hyperplot svg text { fill: var(--text-3); font: 11px system-ui, sans-serif; }
+.hyperplot svg .title { fill: var(--text-2); font-size: 12px; }
+.hyperplot svg .grid { stroke: var(--grid); }
+.hyperplot svg .axis { stroke: var(--line); }
+.hyperplot svg circle { stroke: var(--surface); stroke-width: 2; }
+.hyperplot svg circle:hover { stroke: var(--text); }
+.hyperplot .note { font-size: 12px; color: var(--text-3); }
 .stylekey { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: -2px 0 4px; font-size: 12px; color: var(--text-2); }
 .stylekey span { display: inline-flex; align-items: center; gap: 6px; }
 .picker { display: flex; flex-direction: column; gap: 4px; padding: 6px 0; font-size: 12px; color: var(--text-2); }
@@ -365,7 +376,7 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
       </div>
       <input id="chartfilter" type="search" placeholder="Filter charts  ( / )" aria-label="Filter charts" data-tabs="charts images">
       <label class="control" data-tabs="charts">Smoothing <input id="smooth" type="range" min="0" max="0.99" step="0.01" value="0"><span id="smoothval">0</span></label>
-      <label class="control" data-tabs="charts">X axis <select id="xaxis"><option value="step">Step</option><option value="time">Time</option></select></label>
+      <label class="control" data-tabs="charts">X axis <select id="xaxis"><option value="step">Step</option><option value="time">Elapsed time</option><option value="wall">Clock time</option></select></label>
       <label class="control" data-tabs="charts"><input id="logy" type="checkbox"> Log Y</label>
       <div class="control menu" data-tabs="charts"><button id="eventsbtn" aria-expanded="false" aria-controls="eventsmenu" title="Choose which events are drawn on the charts">Events</button><div id="eventsmenu" class="popover" hidden></div></div>
       <label class="control" data-tabs="charts table" title="Draw runs that share settings as one line, the mean with a band of ± one standard deviation">Merge <select id="merge"><option value="off">Off</option><option value="seeds">Seeds</option></select></label>
@@ -504,7 +515,7 @@ function experiment(g, e) {
   if (!experiments.has(id)) {
     experiments.set(id, {
       id, g, e, offset: 0, series: new Map(), start: null, config: null, images: [], size: 0,
-      events: [], eventsOffset: 0, samples: [], samplesOffset: 0, run: null, runText: null,
+      events: [], eventsOffset: 0, samples: [], samplesOffset: 0, histograms: [], histogramsOffset: 0, run: null, runText: null,
     });
   }
   return experiments.get(id);
@@ -879,11 +890,12 @@ async function fetchLines(exp, kind) {
     const record = line ? parseJSON(line.replace(/\bNaN\b/g, "null"), null) : null;
     if (record) exp[kind].push(record);
   }
-  if (kind === "events") state.version++;   // markers on the charts
+  if (kind === "events" || kind === "histograms") state.version++;   // markers and histogram charts
   return true;
 }
 async function fetchExtras(exp) {
   let changed = await fetchLines(exp, "events");
+  if (state.tab === "charts") changed = await fetchLines(exp, "histograms") || changed;
   if (state.tab === "samples") changed = await fetchLines(exp, "samples") || changed;
   if (state.tab === "run") {
     const response = await request("/api/json?" + query(exp) + "&f=run");
@@ -959,8 +971,9 @@ async function fetchDetail() {
     if (exp.detail?.key === key) return;
     const series = new Map();
     await Promise.all([...exp.series.keys()].map(async metric => {
+      const wall = state.xaxis === "wall", shift = wall ? exp.start ?? 0 : 0;
       const reply = await request("/api/series?" + query(exp) + "&m=" + encodeURIComponent(metric) + "&points=" + SERIES_POINTS +
-        "&x=" + state.xaxis + "&from=" + zoom[0] + "&to=" + zoom[1]);
+        "&x=" + (wall ? "time" : state.xaxis) + "&from=" + (zoom[0] - shift) + "&to=" + (zoom[1] - shift));
       const data = reply.ok ? await reply.json() : null;
       if (data) series.set(metric, columnsOf(data));
     }));
@@ -1134,8 +1147,27 @@ function fmtTime(seconds) {
   return h ? h + "h " + String(m).padStart(2, "0") + "m" : m + "m " + String(s).padStart(2, "0") + "s";
 }
 const axisMetric = () => state.xaxis.startsWith("m:") ? state.xaxis.slice(2) : null;
-const fmtX = value => state.xaxis === "time" ? fmtTime(value) : axisMetric() ? fmt(value) : fmtStep(value.toPrecision(6));
-const xTitle = () => state.xaxis === "time" ? "Time" : axisMetric() ?? "Step";
+const pad2 = n => String(n).padStart(2, "0");
+// Clock time on this computer: 14:05, 14:05:30, or the date at midnight.
+function fmtClock(seconds) {
+  const d = new Date(seconds * 1000);
+  if (!d.getHours() && !d.getMinutes() && !d.getSeconds()) return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const fraction = seconds % 1 ? String(Number((seconds % 1).toFixed(2))).slice(1) : "";
+  return pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + (d.getSeconds() || fraction ? ":" + pad2(d.getSeconds()) + fraction : "");
+}
+const CLOCK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
+// Ticks on round local times, so they read 14:00, 14:30 and not 14:07:13.
+function clockTicks(x0, x1, count) {
+  const want = (x1 - x0) / Math.max(1, count);
+  const step = CLOCK_STEPS.find(s => s >= want) ?? Math.ceil(want / 86400) * 86400;
+  const shift = new Date(x0 * 1000).getTimezoneOffset() * 60;
+  const ticks = [];
+  for (let t = Math.ceil((x0 - shift) / step) * step + shift; t <= x1 && ticks.length < 50; t += step) ticks.push(t);
+  return ticks.length >= 2 ? ticks : niceTicks(x0, x1, count);   // under a few seconds
+}
+const fmtX = value => state.xaxis === "time" ? fmtTime(value) : state.xaxis === "wall" ? fmtClock(value)
+  : axisMetric() ? fmt(value) : fmtStep(value.toPrecision(6));
+const xTitle = () => state.xaxis === "time" ? "Elapsed time" : state.xaxis === "wall" ? "Clock time" : axisMetric() ?? "Step";
 // Maps steps to the X axis metric by straight lines between the steps it was
 // logged at. Steps outside those come back as NaN, since guessing would mislead.
 function mapSteps(exp, steps) {
@@ -1225,10 +1257,104 @@ function aggregate(parts) {
   }
   return { xs: steps, steps, ys, raw: null, std, lo, hi, n };
 }
+const xsOf = (exp, part) => state.xaxis === "wall" ? part.time.map(t => t + (exp.start ?? 0)) : part[state.xaxis];
+
+/* ---------- histograms ---------- */
+// Each logged histogram is drawn as its median over steps, with bands for the
+// middle 68% and 96%: the same reading as TensorBoard's Distributions.
+const QUANTILES = [0.02, 0.16, 0.5, 0.84, 0.98];
+function quantiles(record) {
+  const counts = record.counts ?? [], total = counts.reduce((a, b) => a + b, 0);
+  if (!total || !Number.isFinite(record.min)) return null;
+  const width = (record.max - record.min) / counts.length;
+  return QUANTILES.map(q => {
+    let seen = 0;
+    for (let b = 0; b < counts.length; b++) {
+      if (seen + counts[b] >= q * total && counts[b]) return record.min + width * (b + (q * total - seen) / counts[b]);
+      seen += counts[b];
+    }
+    return record.max;
+  });
+}
+function histogramSeries(exp, name) {
+  if (exp.histIndex?.length !== exp.histograms.length) {
+    const byName = new Map();
+    for (const record of exp.histograms) {
+      const q = typeof record.name === "string" && Number.isFinite(record.step) ? quantiles(record) : null;
+      if (!q) continue;
+      if (!byName.has(record.name)) byName.set(record.name, []);
+      byName.get(record.name).push({ step: record.step, time: record.time, q });
+    }
+    const series = new Map();
+    for (const [key, points] of byName) {
+      points.sort((a, b) => a.step - b.step);
+      const start = exp.start ?? Math.min(...points.map(p => p.time));
+      series.set(key, {
+        step: points.map(p => p.step), time: points.map(p => p.time - start),
+        q: QUANTILES.map((_, k) => points.map(p => p.q[k])),
+      });
+    }
+    exp.histIndex = { length: exp.histograms.length, series };
+  }
+  return exp.histIndex.series.get(name) ?? null;
+}
+// Names logged only as histograms, in the runs on screen.
+function histogramNames() {
+  const names = new Set();
+  for (const { exp } of selectedExperiments()) {
+    histogramSeries(exp, "");
+    for (const name of exp.histIndex.series.keys()) if (!exp.series.has(name)) names.add(name);
+  }
+  return names;
+}
+function histogramLines(metric) {
+  const list = [];
+  for (const item of displayItems()) {
+    const parts = item.members.map(exp => histogramSeries(exp, metric)).filter(Boolean);
+    if (!parts.length) continue;
+    let steps = parts[0].step, time = parts[0].time, q = parts[0].q;
+    if (parts.length > 1) {   // merged seeds: each quantile averaged across the runs at each step
+      const cells = new Map();
+      for (const part of parts) part.step.forEach((step, i) => {
+        if (!cells.has(step)) cells.set(step, { n: 0, sums: [0, 0, 0, 0, 0], time: 0 });
+        const cell = cells.get(step);
+        cell.n++; cell.time += part.time[i];
+        part.q.forEach((values, k) => { cell.sums[k] += values[i]; });
+      });
+      steps = [...cells.keys()].sort((a, b) => a - b);
+      time = steps.map(step => cells.get(step).time / cells.get(step).n);
+      q = QUANTILES.map((_, k) => steps.map(step => cells.get(step).sums[k] / cells.get(step).n));
+    }
+    let xs = state.xaxis === "time" ? time : state.xaxis === "wall" ? time.map(t => t + (item.members[0].start ?? 0)) : steps;
+    let keep = null;
+    if (axisMetric()) {
+      const mapped = mapSteps(item.members[0], steps);
+      if (!mapped) continue;
+      keep = [];
+      mapped.forEach((x, i) => { if (Number.isFinite(x)) keep.push(i); });
+      xs = keep.map(i => mapped[i]);
+    }
+    const take = values => keep ? keep.map(i => values[i]) : values;
+    list.push({ ...item, xs, steps: take(steps), raw: null, ys: take(q[2]), lo: take(q[1]), hi: take(q[3]), lo2: take(q[0]), hi2: take(q[4]), hist: true });
+  }
+  // Bands of more than three runs cover each other, so then only the medians
+  // are drawn and the 68% range moves to the tooltip.
+  for (const s of list) {
+    s.tipLo = s.lo; s.tipHi = s.hi;
+    if (list.length > 3) s.lo = s.hi = s.lo2 = s.hi2 = null;
+  }
+  return list;
+}
+
 const seriesCache = new Map();
 function seriesFor(metric) {
   const hit = seriesCache.get(metric);
   if (hit && hit.version === state.version) return hit.list;
+  if (histogramNames().has(metric)) {
+    const list = histogramLines(metric);
+    seriesCache.set(metric, { version: state.version, list });
+    return list;
+  }
   const list = [];
   for (const item of displayItems()) {
     const parts = item.members.map(exp => metricSeries(exp, metric)).filter(Boolean);
@@ -1241,7 +1367,7 @@ function seriesFor(metric) {
       mapped.forEach((x, i) => { if (Number.isFinite(x)) keep.push(i); });
       const raw = keep.map(i => parts[0].y[i]);
       list.push({ ...item, xs: keep.map(i => mapped[i]), steps: keep.map(i => parts[0].step[i]), raw, ys: smoothed(raw) });
-    } else list.push({ ...item, xs: parts[0][state.xaxis], steps: parts[0].step, raw: parts[0].y, ys: smoothed(parts[0].y) });
+    } else list.push({ ...item, xs: xsOf(item.members[0], parts[0]), steps: parts[0].step, raw: parts[0].y, ys: smoothed(parts[0].y) });
   }
   for (const s of list) {
     const st = s.members.length === 1 ? treeItem(s.members[0])?.state : null;
@@ -1511,7 +1637,7 @@ function lineExtent(s, x0, x1, usable, tf) {
   let lo = Infinity, hi = -Infinity;
   const a = lowerBound(s.xs, x0), b = lowerBound(s.xs, x1 + 1e-12);
   for (let i = a; i < b; i++) {
-    for (const v of s.lo ? [s.ys[i], s.lo[i], s.hi[i]] : [s.ys[i]]) {
+    for (const v of s.lo2 ? [s.ys[i], s.lo2[i], s.hi2[i]] : s.lo ? [s.ys[i], s.lo[i], s.hi[i]] : [s.ys[i]]) {
       if (!usable(v)) continue;
       const t = tf(v);
       if (t < lo) lo = t;
@@ -1616,7 +1742,8 @@ function buildScene(metric, list, flags, o) {
     line([[plot.l, at], [plot.r, at]], theme.grid, 1);
     text(plot.l - 6, at + size * 0.35, tick.text, theme["text-3"], "end");
   }
-  for (const tick of niceTicks(x0, x1, Math.max(2, Math.floor((plot.r - plot.l) / 90)))) {
+  const tickCount = Math.max(2, Math.floor((plot.r - plot.l) / 90));
+  for (const tick of state.xaxis === "wall" ? clockTicks(x0, x1, tickCount) : niceTicks(x0, x1, tickCount)) {
     // The last label can stick out past the card, so it ends at the edge instead.
     const label = fmtX(tick), half = textWidth(label, size, font) / 2;
     if (px(tick) + half > W - 2) text(W - 2, plot.b + size + 6, label, theme["text-3"], "end");
@@ -1627,6 +1754,13 @@ function buildScene(metric, list, flags, o) {
 
   const columns = Math.ceil(plot.r - plot.l);
   for (const s of list) {
+    if (s.lo2) {
+      const shown = pick(s.xs, s.ys, x0, x1, columns, usable).filter(i => i >= 0 && usable(s.lo2[i]));
+      if (shown.length > 1) {
+        const pts = shown.map(i => [px(s.xs[i]), y(s.hi2[i])]).concat(shown.slice().reverse().map(i => [px(s.xs[i]), y(s.lo2[i])]));
+        prims.push({ k: "poly", pts, color: lineColor(s), alpha: 0.1, clip: true });
+      }
+    }
     if (s.lo) {
       const shown = pick(s.xs, s.ys, x0, x1, columns, usable).filter(i => i >= 0 && usable(s.lo[i]));
       if (shown.length > 1) {
@@ -1845,6 +1979,7 @@ function eventMarker(e) {
 }
 function eventX(exp, e) {
   if (state.xaxis === "time") return e.time - (exp.start ?? e.time);
+  if (state.xaxis === "wall") return e.time;
   if (axisMetric()) return mapSteps(exp, [e.step])?.[0];
   return e.step;
 }
@@ -2048,7 +2183,8 @@ function showTip(chart, event) {
     }
     if (i < 0 || Math.abs(s.xs[i] - snapped) > (scene.x1 - scene.x0) * 0.05) continue;
     const shownValue = (s.real ?? s.ys)[i];
-    const value = s.std && !s.real ? fmt(shownValue) + " ± " + fmt(s.std[i]) : fmt(shownValue);
+    const value = s.hist ? fmt(shownValue) + " (" + fmt(s.tipLo[i]) + " to " + fmt(s.tipHi[i]) + ")"
+      : s.std && !s.real ? fmt(shownValue) + " ± " + fmt(s.std[i]) : fmt(shownValue);
     row.append(keyFor(s), el("strong", "", value), el("span", "label", s.label));
     tip.append(row);
     spoken.push(s.label + " " + value);
@@ -2336,7 +2472,7 @@ function toLatex(chart) {
   out.push("  \\begin{tikzpicture}", "    \\begin{axis}[");
   const options = [
     "width=\\linewidth", "height=0.62\\linewidth",
-    `xlabel={${state.xaxis === "time" ? "Time (s)" : latexEscape(xTitle())}}`, `ylabel={${latexEscape(chart.metric)}}`,
+    `xlabel={${state.xaxis === "time" ? "Time (s)" : state.xaxis === "wall" ? "Clock time (s)" : latexEscape(xTitle())}}`, `ylabel={${latexEscape(chart.metric)}}`,
     "grid=major", "grid style={gray!20}", "unbounded coords=jump", "no markers",
     "legend style={at={(0.5,1.03)},anchor=south,legend columns=-1,draw=none,font=\\footnotesize,/tikz/every even column/.append style={column sep=6pt}}",
   ];
@@ -2486,6 +2622,11 @@ function makeChart(def) {
   pick.type = "checkbox";
   pick.setAttribute("aria-label", "Select " + chartName(def));
   const title = el("h3", "", chartName(def));
+  if (def.histogram) {
+    const note = el("span", "histnote", "median and spread");
+    note.title = "A histogram logged at each step. The line is each run's median. With 3 runs or fewer, bands hold the middle 68% and 96% of the values; the tooltip gives the 68% range.";
+    title.append(note);
+  }
   head.append(pick, title);
   const tools = el("div", "tools");
   const canvas = el("canvas");
@@ -2706,10 +2847,12 @@ function renderCharts() {
   const list = selectedExperiments();
   const metrics = new Set();
   for (const { exp } of list) for (const name of exp.series.keys()) metrics.add(name);
+  const histograms = histogramNames();
+  for (const name of histograms) metrics.add(name);
   const names = [...metrics].sort();
   const overlays = byName("overlays").filter(o => o.metrics.some(m => metrics.has(m)));
   const defs = new Map();   // chart name -> definition; an overlay wins over a metric of the same name
-  for (const metric of names) defs.set(metric, { kind: "metric", metric });
+  for (const metric of names) defs.set(metric, histograms.has(metric) ? { kind: "metric", metric, histogram: true } : { kind: "metric", metric });
   for (const o of overlays) defs.set(o.name, { kind: "overlay", name: o.name, metrics: o.metrics, normalize: !!o.normalize });
   const match = chartMatcher(state.chartFilter);
   const shown = name => match(name) || (defs.get(name)?.kind === "overlay" && defs.get(name).metrics.some(match));
@@ -3416,7 +3559,109 @@ function renderCompare(kind, title, rows, emptyText, after) {
 }
 function renderHyper() {
   const rows = selectedExperiments().map(({ exp, slot }) => ({ exp, slot, config: flatten(exp.config ?? {}, "", {}) }));
-  renderCompare("hyper", "Hyperparameters", rows, emptyHint("No hyperparameters logged yet. Pass them when starting a run:", "ALAG(\"project\", \"run\", config={\"lr\": 3e-4})"));
+  renderCompare("hyper", "Hyperparameters", rows, emptyHint("No hyperparameters logged yet. Pass them when starting a run:", "ALAG(\"project\", \"run\", config={\"lr\": 3e-4})"), hyperPlot());
+}
+// One setting against one result, a point per run: which learning rate gave
+// the best val/loss. Drawn under the table, which stays the reference.
+function hyperPlot() {
+  const items = displayItems();
+  if (items.length < 2) return null;
+  const configs = items.map(item => {
+    const flats = item.members.map(exp => flatten(exp.config ?? {}, "", {}));
+    const flat = { ...flats[0] };
+    for (const key of Object.keys(flat)) if (flats.some(other => other[key] !== flat[key])) delete flat[key];
+    return flat;
+  });
+  const settings = [...new Set(configs.flatMap(c => Object.keys(c)))].filter(key => key && new Set(configs.map(c => c[key])).size > 1).sort();
+  const metrics = [...new Set(selectedExperiments().flatMap(({ exp }) => [...exp.series.keys()]))].filter(m => !m.startsWith("system/")).sort();
+  if (!settings.length || !metrics.length) return null;
+  const numeric = key => configs.every(c => c[key] === undefined || typeof c[key] === "number");
+  if (!settings.includes(state.hyperX)) state.hyperX = settings.find(key => /(^|[/_.])(lr|learning_rate)$/i.test(key)) ?? settings.find(numeric) ?? settings[0];
+  if (!metrics.includes(state.hyperY)) {
+    const goals = metrics.filter(goalOf);
+    state.hyperY = goals.find(m => /^(val|valid|validation|test|eval)[/_.]/i.test(m)) ?? goals[0] ?? metrics[0];
+  }
+  const X = state.hyperX, Y = state.hyperY, goal = goalOf(Y);
+  const points = items.map((item, i) => {
+    const summary = resultSummary(item, Y);
+    return { item, x: configs[i][X], y: (goal ? summary?.best : summary?.latest)?.v };
+  });
+  return {
+    signature: JSON.stringify([X, Y, settings, metrics, points.map(p => [p.item.id, p.item.slot, p.x, p.y])]),
+    draw(content) {
+      const box = el("section", "hyperplot");
+      const controls = el("div", "controls");
+      const select = (label, options, value, onchange) => {
+        const wrap = el("label", "control", label + " ");
+        const s = el("select");
+        s.append(...options.map(o => new Option(o, o)));
+        s.value = value;
+        s.onchange = () => { onchange(s.value); render(); };
+        wrap.append(s);
+        return wrap;
+      };
+      controls.append(select("Setting", settings, X, v => { state.hyperX = v; }),
+        select("Result", metrics, Y, v => { state.hyperY = v; }));
+      box.append(el("h2", "", "Setting against result"), controls);
+      const shown = points.filter(p => p.x !== undefined && Number.isFinite(p.y));
+      if (shown.length < 2) {
+        box.append(el("p", "note", "Fewer than two runs have both " + X + " and " + Y + "."));
+        content.append(box);
+        return;
+      }
+      const W = 640, H = 300, L = 60, R = 16, T = 12, B = 46;
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", Y + " against " + X + " for " + shown.length + " runs");
+      const node = (tag, attrs, text) => {
+        const n = document.createElementNS(ns, tag);
+        for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+        if (text !== undefined) n.textContent = text;
+        svg.append(n);
+        return n;
+      };
+      // X: numbers on a line (a log scale when they span 20x or more, like learning rates), else categories.
+      let xAt, xTicks;
+      const xs = shown.map(p => p.x);
+      if (numeric(X)) {
+        const lo = Math.min(...xs), hi = Math.max(...xs);
+        const log = lo > 0 && hi / lo >= 20;
+        const f = v => log ? Math.log10(v) : v;
+        const a = f(lo), b = f(hi), pad = (b - a || 1) * 0.06;
+        xAt = v => L + (f(v) - (a - pad)) / (b - a + 2 * pad) * (W - L - R);
+        xTicks = log ? niceTicks(a, b, 5).filter(Number.isInteger).map(t => [10 ** t, fmt(10 ** t)]) : niceTicks(lo, hi, 5).map(t => [t, fmt(t)]);
+        if (log && xTicks.length < 2) xTicks = [...new Set(xs)].sort((p, q) => p - q).map(v => [v, fmt(v)]);
+      } else {
+        const cats = [...new Set(xs.map(String))].sort(compareCells);
+        xAt = v => L + (cats.indexOf(String(v)) + 0.5) / cats.length * (W - L - R);
+        xTicks = cats.map(c => [c, c]);
+      }
+      const ys = shown.map(p => p.y);
+      const ylo = Math.min(...ys), yhi = Math.max(...ys), ypad = (yhi - ylo || Math.abs(yhi) || 1) * 0.08;
+      const yAt = v => T + (1 - (v - (ylo - ypad)) / (yhi - ylo + 2 * ypad)) * (H - T - B);
+      for (const t of niceTicks(ylo - ypad, yhi + ypad, 5)) {
+        node("line", { x1: L, x2: W - R, y1: yAt(t), y2: yAt(t), class: "grid" });
+        node("text", { x: L - 6, y: yAt(t) + 4, "text-anchor": "end" }, fmt(t));
+      }
+      node("line", { x1: L, x2: W - R, y1: H - B + 0.5, y2: H - B + 0.5, class: "axis" });
+      for (const [v, label] of xTicks) node("text", { x: xAt(v), y: H - B + 16, "text-anchor": "middle" }, label);
+      node("text", { x: (L + W - R) / 2, y: H - 8, "text-anchor": "middle", class: "title" }, X);
+      node("text", { x: 14, y: (T + H - B) / 2, "text-anchor": "middle", class: "title", transform: `rotate(-90 14 ${(T + H - B) / 2})` },
+        Y + (goal ? " · best" : " · latest"));
+      for (const p of shown) {
+        const dot = node("circle", { cx: xAt(p.x), cy: yAt(p.y), r: 5.5, fill: colorOf(p.item.slot) });
+        const t = document.createElementNS(ns, "title");
+        t.textContent = p.item.label + "\n" + X + " = " + p.x + "\n" + Y + " = " + fmt(p.y);
+        dot.append(t);
+      }
+      box.append(svg);
+      const missing = points.length - shown.length;
+      if (missing) box.append(el("p", "note", missing + (missing === 1 ? " run has" : " runs have") + " no value for one of them."));
+      content.append(box);
+    },
+  };
 }
 
 /* ---------- run records ---------- */
@@ -4061,7 +4306,7 @@ function syncControls() {
     const metrics = el("optgroup");
     metrics.label = "Metric";
     metrics.append(...candidates.map(name => new Option(name, "m:" + name)));
-    axis.replaceChildren(new Option("Step", "step"), new Option("Time", "time"), ...(candidates.length ? [metrics] : []));
+    axis.replaceChildren(new Option("Step", "step"), new Option("Elapsed time", "time"), new Option("Clock time", "wall"), ...(candidates.length ? [metrics] : []));
   }
   axis.value = state.xaxis;
   axis.disabled = merging() || none;

@@ -1,216 +1,153 @@
 # ALAG
 
-**A** simple **L**ogging **A**nd **G**raphing tool, for researchers.
+[![PyPI](https://img.shields.io/pypi/v/alag)](https://pypi.org/project/alag/)
+[![Python](https://img.shields.io/pypi/pyversions/alag)](https://pypi.org/project/alag/)
+[![CI](https://github.com/SandyTheAdventurer/alag/actions/workflows/ci.yml/badge.svg)](https://github.com/SandyTheAdventurer/alag/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](https://github.com/SandyTheAdventurer/alag/blob/main/LICENSE)
 
-Docs and a live demo: https://sandytheadventurer.github.io/alag/
+**Experiment tracking that stays on your machine.** Log from your training code, then compare runs in a fast local viewer. There's no account to make, no server to run and no database: one `pip install`, and every run is a plain folder of CSV and JSON.
 
-## Why
+![The ALAG viewer comparing six training runs](https://raw.githubusercontent.com/SandyTheAdventurer/alag/main/docs/assets/viewer.png)
 
-A researcher who wants to log a run and look at the results shouldn't have to:
+**[Try the live demo](https://sandytheadventurer.github.io/alag/demo.html)** · **[Read the docs](https://sandytheadventurer.github.io/alag/)** · **[Coming from TensorBoard](https://sandytheadventurer.github.io/alag/integrations/#coming-from-tensorboard)**
 
-- sign up for an account or set up a service first,
-- run a heavy tracking server or database,
-- fight the viewer to compare several runs side by side.
-
-ALAG aims to do two things well, logging and graphing, without the overhead. Comparing multiple runs is a core feature.
-
-## Install
+## Quick start
 
 ```sh
 pip install alag
 ```
 
-This gives you the `ALAG` class for your training code and the `alag` command for viewing results.
-
-Wheels are built for Linux (x86-64 and ARM, glibc 2.17 or newer), macOS (Intel and Apple Silicon) and Windows. On any other platform, pip builds ALAG from source, which needs [Rust](https://rustup.rs).
-
-## Usage
-
-Log from your training code:
-
 ```python
 from alag import ALAG
 
-logger = ALAG(group="my-group", experiment="my-experiment", config={"lr": 3e-4}, total_steps=10_000)
+logger = ALAG("my-group", "my-experiment", config={"lr": 3e-4})
 
-logger.log({"train/loss": 0.42}, step=100)
-logger.log_sample("trace", question, answer, expected=reference)  # wrong line marked
-logger.event("raise dial", level=3)                               # a marker on the charts
-logger.checkpoint("checkpoints/step-100.pt", val_loss=0.41)
-logger.log_image("confusion-matrix", "confusion.png", step=100)  # from a file
-logger.log_image("loss-curve", fig, step=100)                    # from a matplotlib figure
-
-logger.tag("baseline", "ablation")
-logger.note("Loss spikes after the LR warmup ends")
-logger.flag("val/loss", below=0.5, by_step=1000)
-logger.section("validation", "val/loss", "bleu")
-logger.pin("val/loss")
+for step in range(1000):
+    loss = train_step()
+    logger.log({"train/loss": loss}, step=step)
 ```
-
-`ALAG` also takes `tags=[...]`, `note="..."`, `system_metrics=True`, `resume=True` and `stall_after=` directly. To add test scores to a finished run from another script, use `ALAG.attach("logs/my-group/my-experiment")`.
-
-Then view your experiments:
 
 ```sh
-alag                # serves ./logs at http://localhost:6100
-alag path/to/logs --port 8000
-alag --export report.html   # one HTML file to send to someone
-alag --host 0.0.0.0         # read-only, for another computer on your network
-alag watch logs/my-group/my-experiment   # wait until it finishes, fails, stalls or hits NaN
+alag    # opens ./logs at http://localhost:6100
 ```
 
-If an experiment with that name already exists in the group, ALAG creates a new one with a number on the end, such as `my-experiment-2`, so a re-run never mixes with earlier results.
-
-To view experiments on a remote machine, run `alag` there and forward the port with `ssh -L 6100:localhost:6100 my-server`.
-
-## Speed
-
-`logger.log` is built to stay out of your training loop. It only puts the values on an in-memory queue and returns. A background thread formats them and writes to disk about once a second.
-
-You can pass GPU tensors straight to `logger.log`. The background thread reads them, so your training loop doesn't wait for the GPU the way it does with `loss.item()`.
-
-On an RTX 3050 laptop GPU, a `logger.log` call with a GPU tensor took about 15 µs. A 6 ms training step was no slower with logging than without it, with or without system metrics. Any difference was smaller than the variation between runs.
-
-`logger.log_image` does its work immediately, because matplotlib isn't thread-safe. Log images occasionally, not on every step.
-
-Queued values are written when your program exits, including after an exception. If the process is killed outright, you can lose about the last second of values.
-
-## What it logs
-
-- **Scalars**, such as loss and accuracy.
-- **Images**, such as custom graphs you make yourself.
-- **Hyperparameters**, from the `config` you pass to `ALAG`.
-- **Text samples**, with the wrong part marked, compared across runs.
-- **Events and checkpoints**, shown as markers on the charts.
-- **How the run was made**: command line, git commit and uncommitted changes, machine, GPUs and library versions.
-- **Status**: running, stalled, NaN, killed, failed or finished, with an ETA.
-- **System metrics**, if you turn them on.
-
-### Watching runs
-
-`alag watch logs/my-group/my-run` waits until the run ends and exits with a code that says how: 0 finished, 1 failed, 2 stalled, 3 NaN, 4 killed, 5 can't write logs. Meanwhile it prints a line every 5 minutes, such as `running · step 4,200 of 10,000 · val/loss 0.41 · ETA 3:42 am`.
-
-A run is stalled when the process is alive but your code hasn't called `log()` for 10 minutes (change it with `stall_after=`), and killed when its heartbeat stops. `alag watch RUN --exec 'notify-send ...'` runs a command when it ends. `alag check RUN --expect metrics,samples,events` checks that a smoke run logged everything it should have. See the [docs](https://sandytheadventurer.github.io/alag/watching/) for details.
-
-### Scripts and agents
-
-`alag status` lists every run with its state, step, latest values and ETA, and `alag show RUN` gives everything about one run. Both take `--json`. `alag status --everywhere` covers every logs folder ALAG has used on the machine, and `--remote LINK` asks a machine serving with `--host`. See [Scripts and agents](https://sandytheadventurer.github.io/alag/agents/).
-
-### System metrics
-
-These are off by default. To turn them on, install the extra and pass `system_metrics=True`:
-
-```sh
-pip install 'alag[system]'
-```
+Already using TensorBoard? Change one line and keep the rest of your code:
 
 ```python
-logger = ALAG(group="my-group", experiment="my-experiment", system_metrics=True)
+from alag import SummaryWriter    # was: from torch.utils.tensorboard import SummaryWriter
 ```
 
-Every 10 seconds, a background thread logs CPU use, system RAM, your process's RAM, and its RAM together with child processes such as DataLoader workers, under `system/`. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
+## Why ALAG
 
-Each sample uses your latest training step. Before your first `logger.log`, or during a long step, several samples share a step, so set **X axis** to **Time** to read these charts.
+- **Comparing runs is the point.** Every metric gets one chart with a line per run. Merge seeds into a mean with a band, plot a setting against a result, and rank runs in a results table against a baseline.
+- **It knows how each run is doing.** Running, stalled, NaN, killed, failed or finished, with an ETA. `alag watch` waits for a run and tells your shell how it ended.
+- **It stays out of your training loop.** `log()` puts values on a queue and returns, in about 15 µs even for GPU tensors. A background thread does the writing.
+- **Your data stays yours.** Runs are folders of CSV and JSON. Read them with pandas, `grep`, or `alag.load`.
+- **Big runs stay fast.** A run of 5 million values opens in about 1.5 seconds on a laptop, and zooming in fetches the detail.
+- **Sharing is one command.** Export a single HTML file anyone can open, or serve a read-only link to another computer on your network.
+
+## Works with what you use
+
+| You use | Add |
+|---|---|
+| PyTorch | `logger.log(...)`, and `logger.watch(model)` for gradient and weight histograms |
+| TensorBoard's API | `from alag import SummaryWriter` |
+| PyTorch Lightning | `Trainer(logger=ALAGLogger("my-group"))` from `alag.lightning` |
+| Hugging Face `Trainer` | `callbacks=[ALAGCallback()]` from `alag.huggingface` |
+| Keras | `callbacks=[ALAGCallback("my-group")]` from `alag.keras` |
+| Jupyter, VS Code or Colab | `alag.show()` puts the viewer in the notebook |
+| Several GPUs | nothing: only rank 0 logs |
+| pandas | `alag.load("logs/my-group")` gives a DataFrame |
+
+See [Frameworks and notebooks](https://sandytheadventurer.github.io/alag/integrations/).
+
+## What you can log
+
+```python
+logger.log({"train/loss": loss, "train/acc": acc}, step=step)   # scalars, GPU tensors too
+logger.log_histogram("weights/layer1", model.layer1.weight)     # spread over steps
+logger.log_image("confusion-matrix", fig)                       # files, figures, arrays
+logger.log_sample("answers", question, output, expected=gold)   # text, wrong line marked
+logger.event("start of decay")                                  # a line on every chart
+logger.checkpoint("ckpt/step-1000.pt", val_loss=0.41)
+logger.flag("val/loss", below=0.5, by_step=1000)                # a target to reach
+logger.overlay("loss", "train/loss", "val/loss")                # two metrics, one chart
+```
+
+Each run also records how it was made: the command line, git commit and uncommitted changes, machine, GPUs and library versions. Turn on `system_metrics=True` for CPU, RAM and GPU use. See [Logging](https://sandytheadventurer.github.io/alag/logging/).
+
+## The viewer
+
+`alag` is a small compiled program that serves the viewer on localhost. It updates about a second after your code logs a value.
+
+- **Charts**: one per metric, with smoothing, log scale, zoom, and an X axis of step, elapsed time, clock time or any metric that only goes up. Pin, hide, group into sections, overlay and save views.
+- **Samples**: each run's text outputs side by side, with the first wrong line marked.
+- **Results**: best and latest values per run, ranked, against a baseline.
+- **Hyperparameters**: the settings that differ, and a plot of any setting against any result.
+- **Run**: the command, commit, machine and packages behind each run.
+- **Notes**: notes, tags, archiving and trash.
+
+Every chart exports to SVG, PNG, PDF, CSV or a pgfplots figure for LaTeX. See [Viewing](https://sandytheadventurer.github.io/alag/viewing/).
+
+## How it compares
+
+| | ALAG | TensorBoard | Weights & Biases |
+|---|---|---|---|
+| Account needed | No | No | Yes |
+| Runs entirely on your machine | Yes | Yes | No, cloud by default |
+| Logs are plain CSV and JSON | Yes | No, protobuf event files | No |
+| Merge seeds into mean ± std | Yes | No | Yes |
+| Spots stalled, NaN and killed runs | Yes | No | Partly |
+| Text samples with wrong lines marked | Yes | No | No |
+| Histograms | Yes | Yes | Yes |
+| Hosted team dashboards | No | No | Yes |
+
+If your team shares a hosted dashboard, Weights & Biases does that and ALAG doesn't. If you want to log, look and compare on your own machine, that's what ALAG is for.
+
+## Commands
+
+```sh
+alag                          # serve ./logs at http://localhost:6100
+alag path/to/logs --port 8000
+alag --export report.html     # one HTML file to send to someone
+alag --host 0.0.0.0           # read-only links for other computers on your network
+alag status                   # every run, its state and latest values
+alag watch logs/my-group/run  # wait until it finishes, fails, stalls or hits NaN
+```
+
+On a remote machine, run `alag` there and forward the port: `ssh -L 6100:localhost:6100 my-server`. `alag status` and `alag show` take `--json` for scripts and coding agents; see [Scripts and agents](https://sandytheadventurer.github.io/alag/agents/).
 
 ## Storage
-
-Experiments are organized into groups. Each experiment is a plain folder inside its group's folder. There is no database or account.
 
 ```
 logs/
 └── my-group/
-    ├── flags.json         # targets shared by the group
-    ├── layout.json        # sections, pins, overlays and views set from code
+    ├── flags.json            # targets shared by the group
+    ├── layout.json           # sections, pins, overlays and views set from code
     └── my-experiment/
-        ├── config.json    # the experiment's settings
-        ├── metrics.csv    # every scalar, appended as it is logged
-        ├── meta.json      # tags and note
-        └── images/        # logged images
+        ├── config.json       # the experiment's settings
+        ├── metrics.csv       # every scalar, appended as it is logged
+        ├── histograms.jsonl  # histograms, one per line
+        ├── samples.jsonl     # text samples
+        ├── events.jsonl      # events, text lines and checkpoints
+        ├── meta.json         # tags and note
+        └── images/           # logged images
 ```
 
-`metrics.csv` has one row per logged value, so an experiment can add new metrics at any point and metrics logged at different intervals don't leave empty cells:
+`metrics.csv` has one row per value, so a run can add metrics at any point:
 
 ```csv
 step,time,metric,value
 100,1762444800.1,train/loss,0.42
 100,1762444800.1,train/acc,0.81
 200,1762444812.6,train/loss,0.37
-200,1762444812.7,val/loss,0.45
 ```
 
-## Viewing experiments
+## Install notes
 
-The `alag` command is a small compiled Rust program that generates an HTML page and serves it on localhost. The page updates about a second after your code logs a value. Runs with millions of rows open in a second or two: the server sends each curve thinned, keeping spikes and the best values exact, and sends more detail when you zoom in.
+Wheels are built for Linux (x86-64 and ARM, glibc 2.17 or newer), macOS (Intel and Apple Silicon) and Windows, for Python 3.9 and newer. On any other platform pip builds ALAG from source, which needs [Rust](https://rustup.rs). For system metrics, install `pip install 'alag[system]'`.
 
-A panel on the left lists your groups and the experiments inside them, each with its state. Select experiments in the panel to compare them: each metric gets one chart, with a line for every selected experiment.
-
-Besides charts and images, tabs show text samples side by side, every event, a results table with best and latest values against a baseline, hyperparameters, and how each run was made.
-
-### Tables
-
-The **Results**, **Hyperparameters** and **Run** tabs compare runs side by side. A **Layout** switch shows them **Wide** (a row per run), **Tall** (a column per run, for many settings) or as **Cards** (a small table per run). Settings that differ come first, and in Results the best value of each metric is bold.
-
-### Arranging charts
-
-Charts are grouped into sections by the part of the metric name before the first slash, so `val/loss` goes under `val`. From the viewer or from Python you can:
-
-- **Pin** a chart or a whole section to the top, or **Hide** one.
-- Draw several metrics on one chart with an **overlay**, such as `logger.overlay("loss", "train/loss", "val/loss")`.
-- Save a **view**, a named set of charts such as the ones for a paper.
-- Filter charts by name, and plot against step, time or any metric that only goes up, such as tokens seen.
-
-These apply to the whole group, so they stay in place when you compare its experiments.
-
-### Event lines
-
-`logger.event("start of decay")` draws a labelled line on every chart. Checkpoints are ticks along the bottom. An event several runs share is drawn once, and the **Events** menu picks which ones show.
-
-### Merging runs
-
-**Merge** draws several runs as one line with a band of ± one standard deviation: runs that differ only by `seed`, or runs that share any setting you pick, such as `lr`.
-
-### Flags
-
-A flag sets a target, such as "`val/loss` should go below 0.5 by step 1,000". Set one with `logger.flag`, or with **Flag** on a chart, where clicking the chart fills in the values.
-
-The flag is drawn on the chart, and each experiment in the group is listed as reached, missed or not yet. Verdicts use the line as plotted, so they follow your smoothing and seed settings.
-
-### Notes and tags
-
-Add these in the **Notes** tab or from Python. Tags appear in the left panel, and the filter box searches names, tags and notes.
-
-### Archiving runs
-
-Archive runs you're done with to hide them from the viewer, `alag status` and exports, without moving anything: in the **Notes** tab, with `logger.archive()`, or with `alag archive 'logs/sweep/*' --older-than 30d`.
-
-### Removing runs
-
-In the **Notes** tab, click **Move to trash** under a run, then click again to confirm. The folder moves to `logs/.trash/<group>/` and disappears from the viewer. To bring a run back, move its folder back into the group. To free the disk space, delete `logs/.trash`.
-
-A run that logged something in the last 15 seconds may still be training, so it can't be moved until it stops.
-
-### Exporting charts
-
-Each chart's **⋯** menu has **SVG**, **PNG**, **PDF**, **CSV** and **LaTeX** downloads. Exports use a white background and match the current view, including every selected experiment, smoothing, zoom, log scale and flags.
-
-**LaTeX** gives you a `pgfplots` figure to copy and paste. The data is included, so there's no file to upload, but long runs are thinned to keep it small enough for pdflatex. Your document needs:
-
-```latex
-\usepackage{pgfplots}
-\pgfplotsset{compat=1.18}
-```
-
-### Sharing a report
-
-`alag --export report.html` writes one HTML file that opens in any browser, with no server or install. It opens on the most recently updated group, with its experiments selected.
-
-You can still select experiments, zoom, smooth, merge runs and export charts. It's a read-only snapshot, so it doesn't update, and notes, tags and flags can't be changed. You can rearrange charts, but the file opens as it was made next time. Archived runs are left out unless you pass `--include-archived`.
-
-The file contains everything in the log folder, including every group, config, note and image. To share only part of it, export a folder with just those groups. Runs with many images can make the file large.
-
-## Building wheels
-
-`scripts/build-wheels.sh` builds the source package and every wheel into `dist/`. It needs only Docker.
+To build every wheel yourself, `scripts/build-wheels.sh` writes them to `dist/`. It needs only Docker.
 
 ## License
 

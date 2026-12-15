@@ -6,6 +6,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::time::{Duration, Instant};
 
 use crate::json::{self, Json};
 
@@ -79,15 +80,19 @@ impl RunData {
 /// dropped once the total passes the limit.
 pub struct Cache {
     limit: usize,
-    /// A use counter, and each run with the count when it was last used.
+    /// Runs used this recently stay even over the limit. Two runs bigger than
+    /// the cache, compared side by side, would otherwise push each other out
+    /// and be read again from disk for every chart.
+    recent: Duration,
+    /// A use counter, and each run with the count and time it was last used.
     runs: Mutex<(u64, Runs)>,
 }
 
-type Runs = HashMap<PathBuf, (RunData, u64)>;
+type Runs = HashMap<PathBuf, (RunData, u64, Instant)>;
 
 impl Cache {
     pub fn new(limit_bytes: usize) -> Cache {
-        Cache { limit: limit_bytes, runs: Mutex::new((0, HashMap::new())) }
+        Cache { limit: limit_bytes, recent: Duration::from_secs(60), runs: Mutex::new((0, HashMap::new())) }
     }
 
     pub fn with<R>(&self, dir: &Path, use_data: impl FnOnce(&RunData) -> R) -> std::io::Result<R> {
@@ -95,20 +100,26 @@ impl Cache {
         let (clock, runs) = &mut *guard;
         *clock += 1;
         let path = dir.join("metrics.csv");
+        let now = Instant::now();
         match runs.get_mut(dir) {
-            Some((data, used)) => {
+            Some((data, used, at)) => {
                 data.update(&path)?;
                 *used = *clock;
+                *at = now;
             }
             None => {
-                runs.insert(dir.to_path_buf(), (RunData::load(&path)?, *clock));
+                runs.insert(dir.to_path_buf(), (RunData::load(&path)?, *clock, now));
             }
         }
-        let mut total: usize = runs.values().map(|(d, _)| d.bytes()).sum();
+        let mut total: usize = runs.values().map(|(d, _, _)| d.bytes()).sum();
         while total > self.limit && runs.len() > 1 {
-            let oldest = runs.iter().filter(|(k, _)| k.as_path() != dir).min_by_key(|(_, (_, used))| *used).map(|(k, _)| k.clone());
+            let oldest = runs
+                .iter()
+                .filter(|(k, (_, _, at))| k.as_path() != dir && now.duration_since(*at) >= self.recent)
+                .min_by_key(|(_, (_, used, _))| *used)
+                .map(|(k, _)| k.clone());
             let Some(oldest) = oldest else { break };
-            if let Some((data, _)) = runs.remove(&oldest) {
+            if let Some((data, _, _)) = runs.remove(&oldest) {
                 total -= data.bytes();
             }
         }
@@ -334,7 +345,11 @@ mod tests {
         std::fs::create_dir_all(&b).unwrap();
         std::fs::write(a.join("metrics.csv"), "step,time,metric,value\n0,1,loss,2\n").unwrap();
         std::fs::write(b.join("metrics.csv"), "step,time,metric,value\n0,1,loss,2\n").unwrap();
-        let cache = Cache::new(1);
+        let mut cache = Cache::new(1);
+        cache.with(&a, |_| ()).unwrap();
+        cache.with(&b, |_| ()).unwrap();
+        assert_eq!(cache.runs.lock().unwrap().1.len(), 2, "runs in use stay, even over the limit");
+        cache.recent = Duration::ZERO;
         assert_eq!(cache.with(&a, |d| d.rows).unwrap(), 1);
         std::fs::write(a.join("metrics.csv"), "step,time,metric,value\n0,1,loss,2\n1,2,loss,1\n").unwrap();
         assert_eq!(cache.with(&a, |d| d.metrics["loss"].value.clone()).unwrap(), vec![2.0, 1.0]);

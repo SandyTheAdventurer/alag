@@ -51,4 +51,6 @@ alag    # serves ./logs at http://localhost:6100
 
 Select experiments in the left panel to compare them. Each metric gets one chart, with a line for every selected experiment, and the page updates while training runs.
 
+Already using TensorBoard, Lightning, Hugging Face or Keras? See [Frameworks and notebooks](integrations.md); for TensorBoard code it's one changed import.
+
 Next: [what you can log](logging.md), and [what the viewer can do](viewing.md).

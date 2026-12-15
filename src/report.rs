@@ -240,7 +240,7 @@ pub fn show_json(run: &Run, curve: Option<(&str, usize)>, now: f64) -> Json {
         None => Json::Null,
     };
 
-    let files: BTreeMap<String, Json> = ["metrics.csv", "events.jsonl", "samples.jsonl", "run.json", "config.json", "meta.json", "status.json"]
+    let files: BTreeMap<String, Json> = ["metrics.csv", "events.jsonl", "samples.jsonl", "histograms.jsonl", "run.json", "config.json", "meta.json", "status.json"]
         .iter()
         .filter_map(|name| fs::metadata(dir.join(name)).ok().map(|m| (name.to_string(), Json::Num(m.len() as f64))))
         .collect();

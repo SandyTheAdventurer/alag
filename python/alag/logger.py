@@ -21,6 +21,7 @@ import json
 import math
 import os
 import shutil
+import struct
 import subprocess
 import sys
 import threading
@@ -28,6 +29,7 @@ import time
 import traceback
 import warnings
 import weakref
+import zlib
 
 from . import _record
 
@@ -189,13 +191,36 @@ def _tail(text, lines=25):
     return "\n".join(text.rstrip().splitlines()[-lines:])
 
 
+# Set by torchrun, Accelerate, DeepSpeed, SLURM and MPI launchers.
+_RANK_VARIABLES = ("RANK", "SLURM_PROCID", "OMPI_COMM_WORLD_RANK", "PMI_RANK")
+
+
+def _process_rank():
+    """This process's rank in a multi-process job, 0 when it isn't one."""
+    for name in _RANK_VARIABLES:
+        try:
+            return int(os.environ[name])
+        except (KeyError, ValueError):
+            continue
+    return 0
+
+
 class ALAG:
     """Logs one experiment to ``<root>/<group>/<experiment>/``.
 
     If that experiment already exists, a new one is created with a numeric
     suffix, so re-running a script never mixes two runs in the same charts.
     Pass ``resume=True`` to add to it instead.
+
+    In a multi-process job, such as ``torchrun`` on several GPUs, only rank 0
+    logs: on other ranks every call does nothing. Pass ``all_ranks=True`` to
+    log from every process, each rank after 0 into ``<experiment>-rank<N>``.
     """
+
+    def __new__(cls, *args, all_ranks=False, **kwargs):
+        if cls is ALAG and not all_ranks and _process_rank() > 0:
+            return object.__new__(_Quiet)
+        return object.__new__(cls)
 
     def __init__(
         self,
@@ -210,10 +235,14 @@ class ALAG:
         total_steps=None,
         stall_after=None,
         record=True,
+        all_ranks=False,
         _attach=False,
     ):
         _check_segment("group", group)
         _check_segment("experiment", experiment)
+        self.rank = _process_rank()
+        if all_ranks and self.rank > 0 and not _attach:
+            experiment = f"{experiment}-rank{self.rank}"
 
         psutil = None
         if system_metrics:  # checked first, so a failure leaves no empty folder
@@ -263,6 +292,8 @@ class ALAG:
         self._log_error = None
         self._warned = set()
         self._tree_peak = 0.0  # GB, from the system thread's samples
+        self._watch_handles = []
+        self._watch_ends = []  # each watch's last gradient norm, written at close
         self._ram_total = _ram_total_gb()
 
         if tags:
@@ -369,8 +400,13 @@ class ALAG:
         self._calls += 1
         self._queue.append(("m", step, now, items))
 
-    def log_image(self, name, image, step=None):
-        """Save an image from a file path or a matplotlib figure.
+    def log_image(self, name, image, step=None, dataformats=None):
+        """Save an image from a file path, a matplotlib figure, a PIL image, or
+        an array or tensor of pixels.
+
+        Arrays are ``HWC`` (height, width, channels) or ``CHW``, guessed from the
+        shape unless ``dataformats`` says; ``HW`` is greyscale. Floats are read
+        as 0 to 1, as in TensorBoard. Arrays need numpy.
 
         This one runs on the calling thread: matplotlib isn't thread-safe, and
         a path may be overwritten as soon as this returns.
@@ -392,9 +428,80 @@ class ALAG:
             final = os.path.join(folder, f"{step}.png")
             tmp = final + ".tmp"
             image.savefig(tmp, format="png", bbox_inches="tight")
+        elif hasattr(image, "getpixel") and hasattr(image, "save"):  # PIL
+            final = os.path.join(folder, f"{step}.png")
+            tmp = final + ".tmp"
+            image.save(tmp, format="PNG")
+        elif hasattr(image, "shape"):
+            final = os.path.join(folder, f"{step}.png")
+            tmp = final + ".tmp"
+            with open(tmp, "wb") as f:
+                f.write(_png(image, dataformats))
         else:
-            raise TypeError("image must be a file path or a matplotlib figure")
+            raise TypeError("image must be a file path, a matplotlib figure, a PIL image or an array")
         os.replace(tmp, final)  # the viewer never sees a half-written image
+
+    def log_histogram(self, name, values, step=None, bins=64):
+        """Log the spread of many values, such as a layer's weights or gradients.
+
+        ``values`` is a tensor, a numpy array or a list. The viewer draws the
+        median over steps with bands for the middle 68% and 96%. This waits for
+        the GPU, so log histograms every so often, not every step.
+        """
+        self._check_open()
+        if step is None:
+            step = max(self._auto_step - 1, 0)
+        record = {"step": step, "time": time.time(), "name": str(name)}
+        record.update(_histogram(values, bins))
+        self._queue.append(("h", record))
+
+    def watch(self, model, every=100, log="gradients"):
+        """Log histograms of a PyTorch model's gradients, weights or both
+        (``log="gradients"``, ``"parameters"`` or ``"all"``) every ``every``
+        training passes, plus the total gradient norm.
+
+        A pass is counted at each forward call in training mode. Gradients are
+        caught as backward computes them, so ``zero_grad`` doesn't hide them.
+        """
+        self._check_open()
+        if log not in ("gradients", "parameters", "all"):
+            raise ValueError('log must be "gradients", "parameters" or "all"')
+        every = max(1, int(every))
+        params = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
+        state = {"passes": 0, "logging": False, "norm": None, "step": 0}
+
+        def finish_norm():
+            if state["norm"] is not None:  # straight to the queue: log() would move the step on
+                self._queue.append(("m", state["step"], time.time(), [("gradients/total_norm", math.sqrt(state["norm"]))]))
+                state["norm"] = None
+
+        def before_forward(module, inputs):
+            if not module.training or self._closed:
+                return
+            finish_norm()
+            state["passes"] += 1
+            state["logging"] = (state["passes"] - 1) % every == 0
+            if not state["logging"]:
+                return
+            state["step"] = self._auto_step
+            if log in ("parameters", "all"):
+                for name, param in params:
+                    self.log_histogram(f"parameters/{name}", param, step=state["step"])
+            if log in ("gradients", "all"):
+                state["norm"] = 0.0
+
+        def grad_hook(name):
+            def hook(grad):
+                if state["logging"] and state["norm"] is not None and not self._closed:
+                    self.log_histogram(f"gradients/{name}", grad, step=state["step"])
+                    state["norm"] += float(grad.detach().float().pow(2).sum())
+            return hook
+
+        self._watch_ends.append(finish_norm)
+        self._watch_handles.append(model.register_forward_pre_hook(before_forward))
+        if log in ("gradients", "all"):
+            for name, param in params:
+                self._watch_handles.append(param.register_hook(grad_hook(name)))
 
     def log_sample(self, kind, input, output, expected=None, wrong=None, case=None, step=None):
         """Save one text sample, such as a model's answer, with its wrong part marked.
@@ -458,6 +565,12 @@ class ALAG:
     def progress(self, total_steps):
         """Set the step the run will end at, so the viewer and ``alag watch`` show an ETA."""
         self._total_steps = total_steps
+
+    def add_config(self, values):
+        """Add settings to the run's config, such as ones known only after it starts."""
+        self._check_open()
+        values = dict(values)
+        _update_json(self._file_path("config.json"), {}, lambda config: {**config, **values})
 
     # ---------- run description ----------
 
@@ -613,6 +726,10 @@ class ALAG:
         """Flush and stop. Runs automatically when the program exits."""
         if self._closed:
             return
+        for handle in self._watch_handles:
+            handle.remove()
+        for finish in self._watch_ends:
+            finish()
         failed = self._failure is not None
         self._add_event("event", "fail" if failed else "finish", None, {})
         self._closed = True
@@ -695,7 +812,12 @@ class ALAG:
         process adding to the same run can't split a line.
         """
         queue = self._queue
-        chunks = {"metrics.csv": io.StringIO(), "samples.jsonl": io.StringIO(), "events.jsonl": io.StringIO()}
+        chunks = {
+            "metrics.csv": io.StringIO(),
+            "samples.jsonl": io.StringIO(),
+            "events.jsonl": io.StringIO(),
+            "histograms.jsonl": io.StringIO(),
+        }
         writer = csv.writer(chunks["metrics.csv"], lineterminator="\n")
         while queue:
             entry = queue.popleft()
@@ -715,7 +837,7 @@ class ALAG:
                         self._nonfinite = {"metric": key, "step": step, "value": str(value)}
                     writer.writerow((step, f"{when:.3f}", key, value))
             else:
-                name = "samples.jsonl" if entry[0] == "s" else "events.jsonl"
+                name = {"s": "samples.jsonl", "e": "events.jsonl", "h": "histograms.jsonl"}[entry[0]]
                 try:
                     line = json.dumps(entry[1], default=str)
                 except (TypeError, ValueError) as error:
@@ -856,6 +978,127 @@ def _snapshot(tensor):
         return tensor.clone()
     except Exception:
         return tensor
+
+
+class _Quiet(ALAG):
+    """What ``ALAG(...)`` gives on ranks after 0: every call does nothing."""
+
+    def __init__(self, group, experiment, *args, **kwargs):
+        self.group, self.experiment, self.path = group, experiment, None
+        self.rank = _process_rank()
+
+
+def _nothing(self, *args, **kwargs):
+    return None
+
+
+for _name, _value in list(vars(ALAG).items()):
+    if callable(_value) and not _name.startswith("_") and _name != "attach":
+        setattr(_Quiet, _name, _nothing)
+_Quiet.__exit__ = _nothing
+
+
+def _histogram(values, bins):
+    """Count, range, mean and equal-width bin counts of the finite values."""
+    bins = max(1, int(bins))
+    torch = sys.modules.get("torch")
+    if torch is not None and isinstance(values, torch.Tensor):
+        x = values.detach().flatten().float()
+        finite = torch.isfinite(x)
+        x = x[finite]
+        bad = int(finite.numel() - x.numel())
+        if not x.numel():
+            return {"count": 0, "nonfinite": bad}
+        lo, hi = float(x.min()), float(x.max())
+        counts = torch.histc(x, bins=bins, min=lo, max=hi).tolist() if hi > lo else [x.numel()]
+        return _histogram_record(x.numel(), lo, hi, float(x.mean()), counts, bad)
+    try:
+        import numpy as np
+    except ImportError:
+        np = None
+    if np is not None:
+        if hasattr(values, "detach"):
+            values = values.detach().cpu().float().numpy()
+        x = np.asarray(values, dtype=float).ravel()
+        finite = np.isfinite(x)
+        bad = int(x.size - finite.sum())
+        x = x[finite]
+        if not x.size:
+            return {"count": 0, "nonfinite": bad}
+        lo, hi = float(x.min()), float(x.max())
+        counts = np.histogram(x, bins=bins, range=(lo, hi))[0].tolist() if hi > lo else [x.size]
+        return _histogram_record(x.size, lo, hi, float(x.mean()), counts, bad)
+    flat = []
+    stack = [values]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, (list, tuple)):
+            stack.extend(item)
+        else:
+            flat.append(float(item))
+    good = [v for v in flat if math.isfinite(v)]
+    bad = len(flat) - len(good)
+    if not good:
+        return {"count": 0, "nonfinite": bad}
+    lo, hi = min(good), max(good)
+    counts = [0] * bins if hi > lo else [len(good)]
+    if hi > lo:
+        for v in good:
+            counts[min(int((v - lo) / (hi - lo) * bins), bins - 1)] += 1
+    return _histogram_record(len(good), lo, hi, sum(good) / len(good), counts, bad)
+
+
+def _histogram_record(count, lo, hi, mean, counts, bad):
+    record = {"count": int(count), "min": lo, "max": hi, "mean": mean, "counts": [int(c) for c in counts]}
+    if bad:
+        record["nonfinite"] = bad
+    return record
+
+
+def _png(image, dataformats=None):
+    """Encode an array or tensor of pixels as PNG, with only the standard library and numpy."""
+    import numpy as np
+
+    if hasattr(image, "detach"):
+        image = image.detach().cpu()
+        if not image.dtype.is_floating_point and str(image.dtype) != "torch.uint8":
+            image = image.float()
+        elif str(image.dtype) in ("torch.bfloat16", "torch.float16"):
+            image = image.float()
+        image = image.numpy()
+    a = np.asarray(image)
+    if dataformats is None:
+        if a.ndim == 2:
+            dataformats = "HW"
+        elif a.ndim == 3 and a.shape[0] in (1, 3, 4) and a.shape[2] not in (1, 3, 4):
+            dataformats = "CHW"
+        else:
+            dataformats = "HWC"
+    dataformats = dataformats.upper()
+    if dataformats == "HW":
+        a = a[:, :, None]
+    elif dataformats == "CHW":
+        a = a.transpose(1, 2, 0)
+    elif dataformats != "HWC":
+        raise ValueError('dataformats must be "HWC", "CHW" or "HW"')
+    if a.ndim != 3 or a.shape[2] not in (1, 2, 3, 4):
+        raise ValueError(f"can't read an image from an array of shape {np.shape(image)}")
+    if a.dtype.kind == "f":
+        a = (np.clip(np.nan_to_num(a), 0, 1) * 255 + 0.5).astype(np.uint8)
+    elif a.dtype.kind == "b":
+        a = a.astype(np.uint8) * 255
+    elif a.dtype != np.uint8:
+        a = np.clip(a, 0, 255).astype(np.uint8)
+    height, width, channels = a.shape
+    color = {1: 0, 2: 4, 3: 2, 4: 6}[channels]
+    a = np.ascontiguousarray(a)
+    raw = b"".join(b"\x00" + a[row].tobytes() for row in range(height))
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    header = struct.pack(">IIBBBBB", width, height, 8, color, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
 
 
 # ---------- memory ----------
@@ -1077,3 +1320,136 @@ def archive(*paths, include_live=False):
 def unarchive(*paths):
     """Show runs again after ``archive()``. Takes the same paths. Returns the run folders that changed."""
     return _change_archived(paths, False, True)
+
+
+# ---------- reading runs back ----------
+
+
+def _flatten(config, prefix=""):
+    out = {}
+    for key, value in config.items():
+        name = f"{prefix}{key}"
+        if isinstance(value, dict):
+            out.update(_flatten(value, name + "/"))
+        else:
+            out[name] = value
+    return out
+
+
+def load(path="logs", include_archived=False):
+    """Read runs into a pandas DataFrame: one row per run and step.
+
+    ``path`` is a run, a group or a whole logs folder. Columns are ``group``,
+    ``run``, ``step``, ``time`` (seconds since the run's first value), one per
+    metric, and one per setting as ``config/<name>``. Archived runs are left
+    out unless ``include_archived=True``.
+    """
+    try:
+        import pandas as pd
+    except ImportError:
+        raise ImportError("alag.load needs pandas: pip install pandas") from None
+    frames = []
+    for run in _runs_under(os.fspath(path)):
+        meta = _read_json(os.path.join(run, "meta.json"), {})
+        if not include_archived and isinstance(meta, dict) and meta.get("archived"):
+            continue
+        try:
+            long = pd.read_csv(os.path.join(run, "metrics.csv"), dtype={"metric": str}, on_bad_lines="skip")
+        except (OSError, ValueError):
+            continue
+        long = long.dropna(subset=["step", "metric"])
+        if long.empty:
+            continue
+        long["step"] = long["step"].astype("int64")
+        long["value"] = pd.to_numeric(long["value"], errors="coerce")
+        long = long.drop_duplicates(subset=["step", "metric"], keep="last")
+        wide = long.pivot(index="step", columns="metric", values="value")
+        wide.insert(0, "time", long.groupby("step")["time"].max() - long["time"].min())
+        wide = wide.reset_index()
+        wide.insert(0, "run", os.path.basename(run))
+        wide.insert(0, "group", os.path.basename(os.path.dirname(run)))
+        config = _read_json(os.path.join(run, "config.json"), {})
+        for key, value in _flatten(config if isinstance(config, dict) else {}).items():
+            wide[f"config/{key}"] = value if not isinstance(value, (list, tuple)) else str(value)
+        frames.append(wide)
+    if not frames:
+        return pd.DataFrame(columns=["group", "run", "step", "time"])
+    out = pd.concat(frames, ignore_index=True, sort=False)
+    out.columns.name = None
+    return out
+
+
+# ---------- notebooks ----------
+
+_servers = {}  # absolute logs folder -> (process, port)
+
+
+def _binary():
+    if os.environ.get("ALAG_BINARY"):  # a development build
+        return os.environ["ALAG_BINARY"]
+    found = shutil.which("alag")
+    if found:
+        return found
+    import sysconfig
+
+    for scheme in (None, "posix_user", "nt_user"):
+        try:
+            folder = sysconfig.get_path("scripts", scheme) if scheme else sysconfig.get_path("scripts")
+        except KeyError:
+            continue
+        for name in ("alag", "alag.exe"):
+            candidate = os.path.join(folder, name)
+            if os.path.isfile(candidate):
+                return candidate
+    raise FileNotFoundError("couldn't find the alag command; is alag installed in this environment?")
+
+
+def _start_server(root, port):
+    """Start ``alag`` for this folder once per notebook and return its port."""
+    root = os.path.abspath(root)
+    process, known = _servers.get(root, (None, None))
+    if process is not None and process.poll() is None:
+        return known
+    process = subprocess.Popen(
+        [_binary(), root, "--port", str(port)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        text=True,
+    )
+    found = {}
+
+    def read():
+        for line in process.stdout:
+            if "localhost:" in line and "port" not in found:
+                found["port"] = int(line.rsplit(":", 1)[1].strip().rstrip("/"))
+                break
+        for _ in process.stdout:  # keep the pipe drained
+            pass
+
+    threading.Thread(target=read, daemon=True).start()
+    deadline = time.time() + 15
+    while "port" not in found and process.poll() is None and time.time() < deadline:
+        time.sleep(0.05)
+    if "port" not in found:
+        process.kill()
+        raise RuntimeError("alag didn't start; try running it in a terminal to see why")
+    atexit.register(process.terminate)
+    _servers[root] = (process, found["port"])
+    return found["port"]
+
+
+def show(root="logs", port=6100, height=650):
+    """Show the viewer inside a Jupyter, VS Code or Colab notebook.
+
+    The server starts once per logs folder and keeps running while the
+    notebook's kernel does, so later calls just show it again.
+    """
+    port = _start_server(root, port)
+    if "google.colab" in sys.modules:
+        from google.colab import output
+
+        output.serve_kernel_port_as_iframe(port, height=str(height))
+        return
+    from IPython.display import IFrame, display
+
+    display(IFrame(src=f"http://localhost:{port}/", width="100%", height=height))

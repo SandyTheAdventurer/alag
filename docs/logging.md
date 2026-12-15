@@ -48,13 +48,39 @@ Every run gets a [status](watching.md), so the viewer and `alag watch` can tell 
 ```python
 logger.log_image("confusion-matrix", "confusion.png", step=step)  # from a file
 logger.log_image("loss-curve", fig, step=step)                    # from a matplotlib figure
+logger.log_image("inputs", batch[0], step=step)                   # from a tensor or numpy array
 ```
+
+Arrays and tensors can be `HWC` (height, width, channels) or `CHW`, guessed from the shape unless you pass `dataformats="CHW"`; a 2-D array is greyscale. Floats are read as 0 to 1, as in TensorBoard. PIL images work too.
 
 The viewer shows each image name with a slider to move between steps. Names can contain slashes, such as `val/samples`.
 
+## Histograms
+
+```python
+logger.log_histogram("weights/layer1", model.layer1.weight, step=step)
+```
+
+A histogram logs the spread of many values at once: weights, gradients, activations or per-example losses. `values` can be a tensor, a numpy array or a list. Its chart shows the median over steps, with bands for the middle 68% and 96% of the values, like TensorBoard's Distributions. With more than three runs on one chart only the medians are drawn, and the tooltip gives each run's range.
+
+To log a whole model, call `watch` once before training:
+
+```python
+logger.watch(model, every=100)                # gradients
+logger.watch(model, every=100, log="all")     # gradients and weights
+```
+
+Every 100 training passes this logs a histogram of each parameter's gradient as `gradients/<name>`, and the total gradient norm as `gradients/total_norm`. With `log="parameters"` or `"all"` it logs the weights as `parameters/<name>`. A pass is counted at each forward call in training mode, so evaluation doesn't count. Gradients are caught as backward computes them, so `zero_grad` doesn't hide them.
+
+Histograms wait for the GPU, so log them every so often, not on every step.
+
 ## Hyperparameters
 
-The `config` you pass to `ALAG` is saved as `config.json` and shown in the viewer's **Hyperparameters** tab. Nested dictionaries are fine. Values that JSON can't store are saved as text.
+The `config` you pass to `ALAG` is saved as `config.json` and shown in the viewer's **Hyperparameters** tab. Nested dictionaries are fine. Values that JSON can't store are saved as text. To add settings once the run has started, use `logger.add_config({"batch_size": 64})`.
+
+## Several GPUs
+
+In a multi-process job, such as `torchrun` on several GPUs, only rank 0 logs, and `ALAG(...)` does nothing on the other ranks. See [Several GPUs](integrations.md#several-gpus).
 
 ## How the run was made
 
@@ -152,7 +178,7 @@ Every 10 seconds, a background thread logs CPU use, system RAM, your process's R
 
 Whether or not system metrics are on, the run's highest RAM use is saved in `status.json` and the run record when it ends. A run that's killed after coming close to the machine's RAM is described as "likely out of memory".
 
-Each sample uses your latest training step. Before your first `logger.log`, or during a long step, several samples share a step, so set **X axis** to **Time** to read these charts.
+Each sample uses your latest training step. Before your first `logger.log`, or during a long step, several samples share a step, so set **X axis** to **Elapsed time** to read these charts.
 
 ## Speed
 

@@ -27,6 +27,7 @@ theme:
 nav:
   - Home: index.md
   - Logging: logging.md
+  - Frameworks and notebooks: integrations.md
   - Watching runs: watching.md
   - Scripts and agents: agents.md
   - Viewing: viewing.md
