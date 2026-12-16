@@ -191,18 +191,45 @@ def _tail(text, lines=25):
     return "\n".join(text.rstrip().splitlines()[-lines:])
 
 
-# Set by torchrun, Accelerate, DeepSpeed, SLURM and MPI launchers.
-_RANK_VARIABLES = ("RANK", "SLURM_PROCID", "OMPI_COMM_WORLD_RANK", "PMI_RANK")
+def _distributed():
+    """This process's rank and the number of processes, in a distributed
+    training job, or ``(0, 1)``.
+
+    Only clear signs count: ``torch.distributed`` already set up, or ``RANK``
+    with a ``WORLD_SIZE`` above 1, which torchrun, Accelerate, DeepSpeed and
+    Kubernetes training jobs set. SLURM and MPI task numbers alone don't:
+    they also number independent runs, such as a sweep started with
+    ``srun -n 4``, and each of those must log.
+    """
+    dist = sys.modules.get("torch.distributed")
+    try:
+        if dist is not None and dist.is_available() and dist.is_initialized():
+            return dist.get_rank(), dist.get_world_size()
+    except Exception:
+        pass
+    try:
+        world = int(os.environ.get("WORLD_SIZE", "1"))
+        if world > 1:
+            return int(os.environ["RANK"]), world
+    except (KeyError, ValueError):
+        pass
+    return 0, 1
 
 
-def _process_rank():
-    """This process's rank in a multi-process job, 0 when it isn't one."""
-    for name in _RANK_VARIABLES:
-        try:
-            return int(os.environ[name])
-        except (KeyError, ValueError):
-            continue
-    return 0
+_told_quiet = False  # whether this process has said it won't log
+
+
+def _tell_quiet(rank, world):
+    """Say once, on stderr, that this rank won't log: silence would look like a bug.
+    Not a warning, as training scripts often turn warnings off."""
+    global _told_quiet
+    if not _told_quiet:
+        _told_quiet = True
+        print(
+            f"alag: not logging on rank {rank} of {world}; rank 0 logs. "
+            "Pass all_ranks=True to log from every rank.",
+            file=sys.stderr,
+        )
 
 
 class ALAG:
@@ -212,14 +239,21 @@ class ALAG:
     suffix, so re-running a script never mixes two runs in the same charts.
     Pass ``resume=True`` to add to it instead.
 
-    In a multi-process job, such as ``torchrun`` on several GPUs, only rank 0
-    logs: on other ranks every call does nothing. Pass ``all_ranks=True`` to
-    log from every process, each rank after 0 into ``<experiment>-rank<N>``.
+    In distributed training, such as ``torchrun`` on several GPUs, only rank 0
+    logs: on other ranks every call does nothing, and the process says so once
+    on stderr. A job counts as distributed when ``torch.distributed`` is set
+    up, or ``RANK`` and ``WORLD_SIZE`` say so. SLURM and MPI task numbers alone
+    don't, so independent runs started with ``srun -n 4`` each log. Pass
+    ``all_ranks=True`` to log from every process, each rank after 0 into
+    ``<experiment>-rank<N>``.
     """
 
     def __new__(cls, *args, all_ranks=False, **kwargs):
-        if cls is ALAG and not all_ranks and _process_rank() > 0:
-            return object.__new__(_Quiet)
+        if cls is ALAG and not all_ranks:
+            rank, world = _distributed()
+            if rank > 0:
+                _tell_quiet(rank, world)
+                return object.__new__(_Quiet)
         return object.__new__(cls)
 
     def __init__(
@@ -240,7 +274,7 @@ class ALAG:
     ):
         _check_segment("group", group)
         _check_segment("experiment", experiment)
-        self.rank = _process_rank()
+        self.rank = _distributed()[0]
         if all_ranks and self.rank > 0 and not _attach:
             experiment = f"{experiment}-rank{self.rank}"
 
@@ -460,48 +494,63 @@ class ALAG:
         (``log="gradients"``, ``"parameters"`` or ``"all"``) every ``every``
         training passes, plus the total gradient norm.
 
-        A pass is counted at each forward call in training mode. Gradients are
-        caught as backward computes them, so ``zero_grad`` doesn't hide them.
+        A pass is a backward pass through the model in training mode. Forward
+        passes under ``torch.no_grad()``, ones that never reach ``backward()``
+        and evaluation don't count, and it doesn't matter how the model is
+        called. Gradients are caught as backward computes them, so
+        ``zero_grad`` doesn't hide them.
         """
         self._check_open()
         if log not in ("gradients", "parameters", "all"):
             raise ValueError('log must be "gradients", "parameters" or "all"')
         every = max(1, int(every))
         params = [(n, p) for n, p in model.named_parameters() if p.requires_grad]
-        state = {"passes": 0, "logging": False, "norm": None, "step": 0}
+        want_grads = log in ("gradients", "all")
+        want_weights = log in ("parameters", "all")
+        # Each parameter's hook runs once per backward pass, so a parameter seen
+        # again in the same pass means a new pass has begun. No forward hook is
+        # needed. Plain variables keep the hook cheap: it runs for every
+        # parameter on every pass.
+        seen = [0] * len(params)  # the pass each parameter last had a gradient in
+        passes, logging, norm, count, step = 0, False, 0.0, 0, 0
 
-        def finish_norm():
-            if state["norm"] is not None:  # straight to the queue: log() would move the step on
-                self._queue.append(("m", state["step"], time.time(), [("gradients/total_norm", math.sqrt(state["norm"]))]))
-                state["norm"] = None
+        def finish():
+            """Write the total gradient norm of the pass that just ended."""
+            nonlocal logging, norm, count
+            if logging and count:  # straight to the queue: log() would move the step on
+                self._queue.append(("m", step, time.time(), [("gradients/total_norm", math.sqrt(norm))]))
+            logging, norm, count = False, 0.0, 0
 
-        def before_forward(module, inputs):
-            if not module.training or self._closed:
+        def begin():
+            nonlocal passes, logging, step
+            finish()
+            passes += 1
+            if (passes - 1) % every:
                 return
-            finish_norm()
-            state["passes"] += 1
-            state["logging"] = (state["passes"] - 1) % every == 0
-            if not state["logging"]:
-                return
-            state["step"] = self._auto_step
-            if log in ("parameters", "all"):
+            logging = True
+            step = self._auto_step
+            if want_weights:  # before the optimizer step, so the weights this pass used
                 for name, param in params:
-                    self.log_histogram(f"parameters/{name}", param, step=state["step"])
-            if log in ("gradients", "all"):
-                state["norm"] = 0.0
+                    self.log_histogram(f"parameters/{name}", param, step=step)
 
-        def grad_hook(name):
+        def grad_hook(index, name):
             def hook(grad):
-                if state["logging"] and state["norm"] is not None and not self._closed:
-                    self.log_histogram(f"gradients/{name}", grad, step=state["step"])
-                    state["norm"] += float(grad.detach().float().pow(2).sum())
+                nonlocal norm, count
+                if not model.training or self._closed:
+                    return
+                if seen[index] == passes:
+                    begin()
+                seen[index] = passes
+                if logging and want_grads:
+                    self.log_histogram(f"gradients/{name}", grad, step=step)
+                    norm += float(grad.detach().float().pow(2).sum())
+                    count += 1
+
             return hook
 
-        self._watch_ends.append(finish_norm)
-        self._watch_handles.append(model.register_forward_pre_hook(before_forward))
-        if log in ("gradients", "all"):
-            for name, param in params:
-                self._watch_handles.append(param.register_hook(grad_hook(name)))
+        self._watch_ends.append(finish)
+        for index, (name, param) in enumerate(params):
+            self._watch_handles.append(param.register_hook(grad_hook(index, name)))
 
     def log_sample(self, kind, input, output, expected=None, wrong=None, case=None, step=None):
         """Save one text sample, such as a model's answer, with its wrong part marked.
@@ -985,7 +1034,7 @@ class _Quiet(ALAG):
 
     def __init__(self, group, experiment, *args, **kwargs):
         self.group, self.experiment, self.path = group, experiment, None
-        self.rank = _process_rank()
+        self.rank = _distributed()[0]
 
 
 def _nothing(self, *args, **kwargs):

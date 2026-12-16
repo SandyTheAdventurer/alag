@@ -62,7 +62,14 @@ Logs after every epoch: `loss` becomes `train/loss` and `val_loss` becomes `val/
 
 ## Several GPUs
 
-With `torchrun`, Accelerate, DeepSpeed, SLURM or MPI, every process runs your script. ALAG reads the process's rank from the environment (`RANK`, `SLURM_PROCID` and the like) and only rank 0 logs. On the other ranks `ALAG(...)` gives a logger whose calls do nothing, so you don't need `if rank == 0` around them.
+In distributed training every process runs your script, but only rank 0 logs. On the other ranks `ALAG(...)` gives a logger whose calls do nothing, so you don't need `if rank == 0` around them. Each of those processes prints one line saying so, such as `alag: not logging on rank 3 of 8; rank 0 logs`.
+
+A job counts as distributed when either of these is true:
+
+- `RANK` and a `WORLD_SIZE` above 1 are set. `torchrun`, Accelerate, DeepSpeed and Kubernetes training jobs set them.
+- `torch.distributed` is already set up when you create the logger.
+
+SLURM and MPI task numbers on their own don't count, because they also number independent runs: a sweep started with `srun -n 4 python train.py` logs all four runs. If you start distributed training with `srun` or `mpirun` yourself, without `torchrun`, create the logger after `init_process_group`.
 
 To log from every process, such as per-GPU memory, pass `all_ranks=True`. Rank 0 logs to the experiment's name and each other rank to `<experiment>-rank<N>`.
 

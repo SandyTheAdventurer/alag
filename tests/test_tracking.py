@@ -16,8 +16,14 @@ def lines(path):
         return [json.loads(line) for line in f if line.strip()]
 
 
-def test_only_rank_zero_logs(tmp_path, monkeypatch):
+def test_only_rank_zero_logs(tmp_path, monkeypatch, capsys):
+    from alag import logger as logger_module
+
+    for name in ("RANK", "WORLD_SIZE", "SLURM_PROCID", "OMPI_COMM_WORLD_RANK", "PMI_RANK"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(logger_module, "_told_quiet", False)
     monkeypatch.setenv("RANK", "2")
+    monkeypatch.setenv("WORLD_SIZE", "4")
     quiet = ALAG("g", "e", root=tmp_path)
     quiet.log({"loss": 1.0})
     quiet.log_histogram("w", [1, 2, 3])
@@ -26,6 +32,9 @@ def test_only_rank_zero_logs(tmp_path, monkeypatch):
         pass
     assert quiet.path is None and quiet.rank == 2
     assert not (tmp_path / "g").exists()
+    ALAG("g", "e", root=tmp_path)
+    told = capsys.readouterr().err
+    assert told.count("not logging on rank 2 of 4") == 1, told   # said once, not silent
 
     with ALAG("g", "e", root=tmp_path, all_ranks=True) as every:
         every.log({"loss": 1.0})
@@ -35,6 +44,44 @@ def test_only_rank_zero_logs(tmp_path, monkeypatch):
     with ALAG("g", "e", root=tmp_path) as zero:
         pass
     assert zero.experiment == "e" and zero.rank == 0
+
+
+@pytest.mark.parametrize("variables", [
+    {"SLURM_PROCID": "3"},                # srun -n 4 starting four independent runs
+    {"OMPI_COMM_WORLD_RANK": "1"},        # the same with mpirun
+    {"PMI_RANK": "1"},
+    {"RANK": "2"},                        # no WORLD_SIZE, so not a training job's rank
+    {"RANK": "2", "WORLD_SIZE": "1"},
+    {"RANK": "x", "WORLD_SIZE": "4"},
+])
+def test_task_numbers_alone_dont_stop_logging(tmp_path, monkeypatch, variables):
+    for name in ("RANK", "WORLD_SIZE", "SLURM_PROCID", "OMPI_COMM_WORLD_RANK", "PMI_RANK"):
+        monkeypatch.delenv(name, raising=False)
+    for name, value in variables.items():
+        monkeypatch.setenv(name, value)
+    with ALAG("g", "e", root=tmp_path) as logger:
+        logger.log({"loss": 1.0})
+    assert logger.path is not None and logger.rank == 0
+    assert "loss" in open(os.path.join(logger.path, "metrics.csv")).read()
+
+
+def test_rank_from_torch_distributed(tmp_path, monkeypatch, capsys):
+    # A launcher that sets no environment variables, such as srun with init_process_group.
+    from alag import logger as logger_module
+
+    for name in ("RANK", "WORLD_SIZE", "SLURM_PROCID"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(logger_module, "_told_quiet", False)
+    fake = types.SimpleNamespace(is_available=lambda: True, is_initialized=lambda: True,
+                                 get_rank=lambda: 1, get_world_size=lambda: 2)
+    monkeypatch.setitem(sys.modules, "torch.distributed", fake)
+    quiet = ALAG("g", "e", root=tmp_path)
+    assert quiet.path is None and quiet.rank == 1
+    assert "rank 1 of 2" in capsys.readouterr().err
+    fake.get_rank = lambda: 0
+    with ALAG("g", "e", root=tmp_path) as zero:
+        pass
+    assert zero.path is not None
 
 
 def test_histograms_from_lists_numpy_and_torch(tmp_path):
@@ -76,6 +123,37 @@ def test_watch_logs_gradients_weights_and_norm(tmp_path):
     with open(os.path.join(logger.path, "metrics.csv")) as f:
         norms = [line.split(",")[0] for line in f if "gradients/total_norm" in line]
     assert norms == ["0", "2"]
+
+
+def test_watch_counts_backward_passes_only(tmp_path):
+    torch = pytest.importorskip("torch")
+
+    class Net(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.layer = torch.nn.Linear(3, 1)
+
+        def forward(self, x):
+            return self.layer(x)
+
+    model = Net()
+    x = torch.ones(2, 3)
+    with ALAG("g", "e", root=tmp_path) as logger:
+        logger.watch(model, every=2)
+        for step in range(4):
+            with torch.no_grad():
+                model(x)                         # a no-grad pass in training mode, such as for a target
+            model(x).sum()                       # a pass that never reaches backward
+            model.layer(x).pow(2).mean().backward()   # training calls a submodule, not model(...)
+            model.zero_grad()
+            logger.log({"loss": 1.0}, step=step)
+    got = lines(os.path.join(logger.path, "histograms.jsonl"))
+    assert sorted({r["step"] for r in got}) == [0, 2]
+    assert {r["name"] for r in got} == {"gradients/layer.weight", "gradients/layer.bias"}
+    with open(os.path.join(logger.path, "metrics.csv")) as f:
+        norms = [line.strip().split(",") for line in f if "gradients/total_norm" in line]
+    assert [n[0] for n in norms] == ["0", "2"]
+    assert all(float(n[3]) > 0 for n in norms)
 
 
 def test_images_from_arrays(tmp_path):

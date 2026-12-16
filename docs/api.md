@@ -21,11 +21,11 @@ Starts logging one run to `<root>/<group>/<experiment>/`.
 | `total_steps` | The last step, for an ETA. |
 | `stall_after` | Seconds without `log()` before the run counts as stalled. |
 | `record` | Save how the run was made in `run.json`. |
-| `all_ranks` | In a multi-process job, log from every process, not only rank 0. Ranks after 0 log to `<experiment>-rank<N>`. |
+| `all_ranks` | In distributed training, log from every process, not only rank 0. Ranks after 0 log to `<experiment>-rank<N>`. |
 
 `group` and `experiment` can't be empty, `.` or `..`, or contain slashes.
 
-Attributes: `logger.path` is the run's folder, `logger.experiment` is the name actually used, and `logger.rank` is the process's rank. On ranks after 0, `ALAG(...)` gives a logger whose calls do nothing, and `logger.path` is `None`.
+Attributes: `logger.path` is the run's folder, `logger.experiment` is the name actually used, and `logger.rank` is the process's rank. On ranks after 0 of a distributed job, `ALAG(...)` gives a logger whose calls do nothing and prints one line saying so; its `logger.path` is `None`. See [Several GPUs](integrations.md#several-gpus) for what counts as distributed.
 
 ## Methods
 

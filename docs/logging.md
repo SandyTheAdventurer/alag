@@ -70,9 +70,9 @@ logger.watch(model, every=100)                # gradients
 logger.watch(model, every=100, log="all")     # gradients and weights
 ```
 
-Every 100 training passes this logs a histogram of each parameter's gradient as `gradients/<name>`, and the total gradient norm as `gradients/total_norm`. With `log="parameters"` or `"all"` it logs the weights as `parameters/<name>`. A pass is counted at each forward call in training mode, so evaluation doesn't count. Gradients are caught as backward computes them, so `zero_grad` doesn't hide them.
+Every 100 training passes this logs a histogram of each parameter's gradient as `gradients/<name>`, and the total gradient norm as `gradients/total_norm`. With `log="parameters"` or `"all"` it logs the weights as `parameters/<name>`. A pass is a backward pass through the model in training mode. Forward passes under `torch.no_grad()`, ones that never reach `backward()`, and evaluation don't count, and it works however the model is called, including submodules called directly. Gradients are caught as backward computes them, so `zero_grad` doesn't hide them.
 
-Histograms wait for the GPU, so log them every so often, not on every step.
+Histograms wait for the GPU, so log them every so often, not on every step. Between logged passes, `watch` costs about 2 µs per parameter tensor per backward pass, which is PyTorch's cost of calling a Python hook: 0.3 ms for ResNet-50's 161 tensors. On a GPU this usually overlaps with the GPU's own work.
 
 ## Hyperparameters
 
@@ -80,7 +80,7 @@ The `config` you pass to `ALAG` is saved as `config.json` and shown in the viewe
 
 ## Several GPUs
 
-In a multi-process job, such as `torchrun` on several GPUs, only rank 0 logs, and `ALAG(...)` does nothing on the other ranks. See [Several GPUs](integrations.md#several-gpus).
+In distributed training, such as `torchrun` on several GPUs, only rank 0 logs, and `ALAG(...)` does nothing on the other ranks, saying so once. Independent runs started together, such as with `srun -n 4`, all log. See [Several GPUs](integrations.md#several-gpus).
 
 ## How the run was made
 
