@@ -1138,7 +1138,7 @@ class ALAG:
         process = psutil.Process()
         psutil.cpu_percent()  # the first reading is meaningless, it starts the count
         gpus = True
-        disk, disk_at = _disk_counters(psutil), time.monotonic()
+        disk, disk_at = _disk_counters(psutil), time.perf_counter()
         while not self._stop.wait(_SYSTEM_INTERVAL):
             try:
                 tree = _tree_ram_gb(psutil, process)
@@ -1149,9 +1149,9 @@ class ALAG:
                     ("system/disk_used_percent", psutil.disk_usage(self.path).percent),
                 ]
                 before, before_at = disk, disk_at
-                disk, disk_at = _disk_counters(psutil), time.monotonic()
-                if before and disk:
-                    span = disk_at - before_at
+                disk, disk_at = _disk_counters(psutil), time.perf_counter()
+                span = disk_at - before_at
+                if before and disk and span > 0:
                     # Counters restart when a disk is unplugged, so never below 0.
                     items.append(("system/disk_read_mb_s", max(0, disk[0] - before[0]) / 2**20 / span))
                     items.append(("system/disk_write_mb_s", max(0, disk[1] - before[1]) / 2**20 / span))

@@ -21,10 +21,12 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: cargo test
+      - run: cargo build   # alag.find runs the program
       - run: pip install pytest psutil matplotlib pandas pillow
       - run: python -m pytest tests
         env:
           PYTHONPATH: python
+          ALAG_BINARY: ${{ github.workspace }}/target/debug/alag${{ runner.os == 'Windows' && '.exe' || '' }}
 
   wheels:
     strategy:

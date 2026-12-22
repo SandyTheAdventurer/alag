@@ -13,8 +13,9 @@ tests/                  # Python tests
 
 ```sh
 cargo test
+cargo build
 pip install pytest psutil matplotlib
-PYTHONPATH=python python -m pytest tests
+ALAG_BINARY=target/debug/alag PYTHONPATH=python python -m pytest tests
 ```
 
 ## Building wheels
