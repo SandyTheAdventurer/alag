@@ -96,11 +96,15 @@ pub fn entry(run: &Run, now: f64) -> Json {
 pub struct Filter {
     pub all: bool,
     pub live: bool,
+    pub query: Option<crate::search::Query>,
 }
 
 pub fn status_json(roots: &[PathBuf], filter: &Filter, now: f64) -> Json {
     let mut found: Vec<Run> = roots.iter().flat_map(|root| runs::find(root, now)).collect();
     found.retain(|run| (filter.all || !run.archived()) && (!filter.live || run.state.alive));
+    if let Some(query) = &filter.query {
+        found.retain(|run| crate::search::Facts::new(run).match_query(query));
+    }
     found.sort_by(|a, b| a.age.cmp(&b.age).then_with(|| a.id().cmp(&b.id())));
     let mut out = header(now);
     out.push(("roots".into(), Json::List(roots.iter().map(|r| text(r.to_string_lossy())).collect())));
@@ -465,13 +469,13 @@ mod tests {
         fs::write(root.join("g/old/meta.json"), r#"{"archived": 5}"#).unwrap();
         let now = crate::now();
 
-        let report = status_json(&[root.clone()], &Filter { all: false, live: false }, now);
+        let report = status_json(&[root.clone()], &Filter { all: false, live: false, query: None }, now);
         assert_eq!(report.get("schema").num(), Some(1.0));
         let list = report.get("runs").list();
         assert_eq!(list.len(), 1, "archived runs are left out");
         assert_eq!(list[0].get("latest").get("val/loss").get("value").num(), Some(1.5));
-        assert_eq!(status_json(&[root.clone()], &Filter { all: true, live: false }, now).get("runs").list().len(), 2);
-        assert!(status_json(&[root.clone()], &Filter { all: false, live: true }, now).get("runs").list().is_empty());
+        assert_eq!(status_json(&[root.clone()], &Filter { all: true, live: false, query: None }, now).get("runs").list().len(), 2);
+        assert!(status_json(&[root.clone()], &Filter { all: false, live: true, query: None }, now).get("runs").list().is_empty());
 
         let run = runs::read_run(&dir, now).unwrap();
         let shown = show_json(&run, Some(("val/loss", 2)), now);

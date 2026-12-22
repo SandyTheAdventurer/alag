@@ -96,3 +96,15 @@ df.groupby("config/lr")["val/loss"].min()
 ```
 
 `alag.load` reads a run, a group or a whole logs folder into a pandas DataFrame with a row per run and step. Columns are `group`, `run`, `step`, `time` (seconds since the run's first value), a column per metric, and a column per setting as `config/<name>`, with nested settings joined by `/`. Archived runs are left out unless you pass `include_archived=True`. It needs `pip install pandas`.
+
+### Finding the best run
+
+```python
+best = alag.best("logs/my-group", "val/loss")
+model.load_state_dict(torch.load(best.checkpoint))
+print(best.path, best.value, best.step, best.config)
+```
+
+`alag.best` returns the run with the best value of a metric and the checkpoint logged closest to that step with `logger.checkpoint`. Whether lower or higher is better comes from `logger.goal` or the metric's name, or pass `"min"` or `"max"`. Runs that failed, were killed or hit NaN don't count unless you pass `include_failed=True`.
+
+For more than one run, `alag.find("logs/my-group", "val/acc > 0.9 and lr < 1e-3")` returns the folders of those that match a [search](viewing.md#searching-by-value). Neither needs pandas.

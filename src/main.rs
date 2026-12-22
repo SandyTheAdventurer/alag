@@ -9,18 +9,20 @@ mod live;
 mod net;
 mod report;
 mod runs;
+mod search;
 mod series;
 mod status;
 mod watch;
 
 use std::collections::hash_map::RandomState;
+use std::collections::{BTreeMap, HashMap};
 use std::fs::{self, File};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use runs::{age, file_name, LIVE_SECONDS};
@@ -47,7 +49,7 @@ const HELP: &str = "Serve ALAG experiments, check on runs, and wait for them to 
 
 Usage: alag [LOGDIR] [--port PORT] [--host ADDRESS]
        alag [LOGDIR] --export FILE [--include-archived] [--full]
-       alag status [PATH...] [--json] [--live] [--all] [--everywhere] [--remote LINK]
+       alag status [PATH...] [--json] [--live] [--all] [--everywhere] [--where SEARCH] [--remote LINK]
        alag show RUN [--json] [--curve METRIC] [--points N] [--remote LINK]
        alag watch RUN [--every MINUTES] [--exec COMMAND]
        alag check RUN --expect KINDS
@@ -70,6 +72,9 @@ alag status lists runs with their state, step, ETA and latest values. PATH
 is a logs folder (default: logs), a group or a run. --json prints JSON for
 scripts, --live only runs still going, --all includes archived runs,
 --everywhere every logs folder ALAG has written to on this machine, and
+--where 'val/acc > 0.9 and lr < 1e-3' only runs that match: metrics (their
+best value, or last:, min: or max: in front), settings, state, step, name,
+group, tag and note, with < <= > >= = != and ~ (contains), and, or, not.
 --remote LINK asks the alag --host server whose link you give.
 
 alag show prints everything about one run: settings, how it was made, a
@@ -92,6 +97,10 @@ moving them. PATH is a run, a group (all its runs) or a pattern such as
 logs/sweep/lr-*. Runs still going are skipped unless --include-live.
 --older-than 7d only archives runs quiet for that long (s, m, h or d).";
 
+/// A reply of this type holds a path, and the file there is sent in pieces, so
+/// a big one isn't read into memory whole.
+const DOWNLOAD: &str = "application/octet-stream";
+
 struct Reply {
     content_type: &'static str,
     body: Vec<u8>,
@@ -111,7 +120,7 @@ enum Command {
     Export { root: PathBuf, output: PathBuf, archived: bool, full: bool },
     Watch { run: PathBuf, every: f64, exec: Option<String> },
     Check { run: PathBuf, expect: Vec<String> },
-    Status { paths: Vec<PathBuf>, json: bool, filter: report::Filter, everywhere: bool, remote: Option<String> },
+    Status { paths: Vec<PathBuf>, json: bool, filter: report::Filter, everywhere: bool, remote: Option<String>, where_text: Option<String> },
     Show { run: String, json: bool, curve: Option<String>, points: usize, remote: Option<String> },
     Archive { paths: Vec<String>, archive: bool, older_than: Option<f64>, dry_run: bool, include_live: bool },
 }
@@ -125,7 +134,7 @@ fn main() {
             let _ = CACHE.set(series::Cache::new(cache_mb << 20));
             serve(root, port, host)
         }
-        Command::Status { paths, json, filter, everywhere, remote } => status_command(paths, json, filter, everywhere, remote),
+        Command::Status { paths, json, filter, everywhere, remote, where_text } => status_command(paths, json, filter, everywhere, remote, where_text),
         Command::Show { run, json, curve, points, remote } => show_command(&run, json, curve, points, remote),
         Command::Archive { paths, archive, older_than, dry_run, include_live } => {
             process::exit(archive_command(&paths, archive, older_than, dry_run, include_live))
@@ -133,10 +142,13 @@ fn main() {
     }
 }
 
-fn status_command(mut paths: Vec<PathBuf>, as_json: bool, filter: report::Filter, everywhere: bool, remote: Option<String>) {
+fn status_command(mut paths: Vec<PathBuf>, as_json: bool, filter: report::Filter, everywhere: bool, remote: Option<String>, where_text: Option<String>) {
     let report = match remote {
         Some(link) => {
-            let query = format!("/api/status?all={}&live={}", u8::from(filter.all), u8::from(filter.live));
+            let mut query = format!("/api/status?all={}&live={}", u8::from(filter.all), u8::from(filter.live));
+            if let Some(text) = &where_text {
+                query.push_str(&format!("&where={}", percent_encode(text)));
+            }
             match report::fetch(&link, &query).map(|body| json::parse(&body)) {
                 Ok(Some(report)) => report,
                 Ok(None) => fail_with("the server's reply wasn't JSON"),
@@ -314,6 +326,7 @@ fn parse_args(args: Vec<String>) -> Command {
     let mut paths: Vec<String> = Vec::new();
     let (mut port, mut output, mut host, mut expect, mut exec, mut curve, mut remote, mut older_than) =
         (None, None, None, None, None, None, None, None);
+    let mut where_text = None;
     let mut every = 5.0;
     let mut points = 50;
     let mut cache_mb = DEFAULT_CACHE_MB;
@@ -324,7 +337,7 @@ fn parse_args(args: Vec<String>) -> Command {
             "" => &["--port", "--host", "--export", "--include-archived", "--full", "--cache-mb"],
             "watch" => &["--every", "--exec"],
             "check" => &["--expect"],
-            "status" => &["--json", "--live", "--all", "--everywhere", "--remote"],
+            "status" => &["--json", "--live", "--all", "--everywhere", "--remote", "--where"],
             "show" => &["--json", "--curve", "--points", "--remote"],
             "archive" => &["--older-than", "--dry-run", "--include-live"],
             _ => &[],
@@ -366,6 +379,7 @@ fn parse_args(args: Vec<String>) -> Command {
             "--json" => as_json = true,
             "--live" => live = true,
             "--everywhere" => everywhere = true,
+            "--where" => where_text = Some(value("--where")),
             "--remote" => remote = Some(value("--remote")),
             "--curve" => curve = Some(value("--curve")),
             "--points" => points = value("--points").parse().ok().filter(|n| *n > 0).unwrap_or_else(|| fail("--points needs a positive number")),
@@ -388,9 +402,14 @@ fn parse_args(args: Vec<String>) -> Command {
         "status" => Command::Status {
             paths: paths.iter().map(PathBuf::from).collect(),
             json: as_json,
-            filter: report::Filter { all, live },
+            filter: report::Filter {
+                all,
+                live,
+                query: where_text.as_deref().map(|text| search::parse(text).unwrap_or_else(|error| fail(&format!("can't read --where: {error}")))),
+            },
             everywhere,
             remote,
+            where_text,
         },
         "show" => Command::Show { run: one("a run").to_string_lossy().into_owned(), json: as_json, curve, points, remote },
         "archive" | "unarchive" => {
@@ -539,6 +558,19 @@ fn handle(mut stream: TcpStream, server: &Server) -> std::io::Result<()> {
         }
     };
     let cookie = set_cookie.map_or(String::new(), |c| format!("Set-Cookie: {c}\r\n"));
+    if reply.content_type == DOWNLOAD {
+        // SAFETY: `file` made these bytes with into_encoded_bytes, unchanged since.
+        let path = PathBuf::from(unsafe { std::ffi::OsString::from_encoded_bytes_unchecked(reply.body) });
+        let mut file = File::open(path)?;
+        let size = file.metadata()?.len();
+        write!(
+            stream,
+            "HTTP/1.1 200 OK\r\nContent-Type: {DOWNLOAD}\r\nContent-Length: {size}\r\n{cookie}\
+             Content-Disposition: attachment\r\nX-Content-Type-Options: nosniff\r\n\
+             Cache-Control: no-store\r\nConnection: close\r\n\r\n"
+        )?;
+        return std::io::copy(&mut (&mut file).take(size), &mut stream).map(|_| ());
+    }
     write!(
         stream,
         "HTTP/1.1 {status}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{cookie}\
@@ -671,7 +703,11 @@ fn route(target: &str, root: &Path, read_only: bool) -> Result<Reply, u16> {
         }
         "/api/images" => Ok(json(images(&experiment()?))),
         "/api/status" => {
-            let filter = report::Filter { all: param("all") == Ok("1"), live: param("live") == Ok("1") };
+            let filter = report::Filter {
+                all: param("all") == Ok("1"),
+                live: param("live") == Ok("1"),
+                query: param("where").ok().map(search::parse).transpose().map_err(|_| 400u16)?,
+            };
             Ok(json(json::write(&report::status_json(&[root.to_path_buf()], &filter, now()))))
         }
         "/api/show" => {
@@ -705,6 +741,10 @@ fn route(target: &str, root: &Path, read_only: bool) -> Result<Reply, u16> {
             });
             Ok(json(json::write(&reply.map_err(|_| 404u16)?)))
         }
+        "/api/glance" => Ok(json(glance(&experiment()?, param("m").unwrap_or(""))?)),
+        "/api/search" => Ok(json(search_json(root, param("q")?))),
+        "/api/console" => Ok(json(json::write(&console(&experiment()?, CONSOLE_TAIL)))),
+        "/api/files" => Ok(json(json::write(&saved_files(&experiment()?)))),
         // Every row of one metric, for exact CSV downloads of long runs.
         "/api/rows" => {
             let dir = experiment()?;
@@ -740,6 +780,117 @@ fn resolve(root: &Path, group: &str, experiment: &str) -> Result<PathBuf, u16> {
 
 fn is_plain_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\'])
+}
+
+/// What the run list shows for one metric of a run: its lowest, highest and
+/// last value and a small curve, with the names of all its metrics. Every
+/// metric is worked out in one read and only these few numbers are kept, so
+/// a list of many runs doesn't fill the memory with their full curves.
+fn glance(dir: &Path, metric: &str) -> Result<String, u16> {
+    let metrics = glances(dir)?;
+    Ok(json::write(&json::obj([
+        ("metrics", json::Json::List(metrics.keys().map(json::text).collect())),
+        ("glance", metrics.get(metric).cloned().unwrap_or(json::Json::Null)),
+    ])))
+}
+
+pub(crate) fn glances(dir: &Path) -> Result<BTreeMap<String, json::Json>, u16> {
+    const POINTS: usize = 16;
+    const MOST_RUNS: usize = 2000;
+    type Glances = HashMap<PathBuf, (u64, BTreeMap<String, json::Json>)>;
+    static GLANCES: OnceLock<Mutex<Glances>> = OnceLock::new();
+    let kept = GLANCES.get_or_init(Default::default);
+
+    let path = dir.join("metrics.csv");
+    let size = fs::metadata(&path).map_err(|_| 404u16)?.len();
+    if let Some((at, metrics)) = kept.lock().map_err(|_| 500u16)?.get(dir) {
+        if *at == size {
+            return Ok(metrics.clone());
+        }
+    }
+    let work = |data: &series::RunData| -> BTreeMap<String, json::Json> {
+        data.metrics
+            .iter()
+            .map(|(name, column)| {
+                let s = series::summarize(column);
+                let picked = series::thin(&column.step, &column.value, column.unsorted, f64::NEG_INFINITY, f64::INFINITY, POINTS);
+                let points = picked
+                    .iter()
+                    .filter(|&&i| column.value[i].is_finite())
+                    .map(|&i| json::Json::List(vec![json::Json::Num(column.step[i]), json::Json::Num(column.value[i])]))
+                    .collect();
+                let value = |p: Option<series::Point>| p.map_or(json::Json::Null, |p| json::Json::Num(p.value));
+                let glance = json::obj([("min", value(s.min)), ("max", value(s.max)), ("last", value(s.last)), ("points", json::Json::List(points))]);
+                (name.clone(), glance)
+            })
+            .collect()
+    };
+    // A run still being written is kept parsed, so only its new rows are read next time.
+    let live = runs::age(&path).is_some_and(|age| age < runs::LIVE_SECONDS);
+    let metrics = if live {
+        cache().with(dir, work)
+    } else {
+        series::RunData::load(&path).map(|data| work(&data))
+    }
+    .map_err(|_| 404u16)?;
+    let mut kept = kept.lock().map_err(|_| 500u16)?;
+    if kept.len() >= MOST_RUNS {
+        kept.clear();
+    }
+    kept.insert(dir.to_path_buf(), (size, metrics.clone()));
+    Ok(metrics)
+}
+
+/// The runs a search matches, or what's wrong with it, for the filter box.
+fn search_json(root: &Path, text: &str) -> String {
+    json::write(&match search::parse(text) {
+        Err(error) => json::obj([("error", json::text(error))]),
+        Ok(query) => {
+            let ids = runs::scan(root, now())
+                .iter()
+                .flat_map(|group| &group.runs)
+                .filter(|run| search::Facts::new(run).match_query(&query))
+                .map(|run| json::text(run.id()))
+                .collect();
+            json::obj([("ids", json::Json::List(ids))])
+        }
+    })
+}
+
+/// The last `most` bytes of a run's console output, from the start of a line.
+fn console(dir: &Path, most: u64) -> json::Json {
+    let Ok(mut file) = File::open(dir.join("console.log")) else { return json::Json::Null };
+    let size = file.metadata().map_or(0, |m| m.len());
+    let from = size.saturating_sub(most);
+    let mut body = Vec::new();
+    if file.seek(SeekFrom::Start(from)).is_err() || file.take(most).read_to_end(&mut body).is_err() {
+        return json::Json::Null;
+    }
+    let start = if from == 0 { 0 } else { body.iter().position(|&b| b == b'\n').map_or(0, |i| i + 1) };
+    json::obj([("size", json::Json::Num(size as f64)), ("cut", json::Json::Bool(from > 0)), ("text", json::text(String::from_utf8_lossy(&body[start..])))])
+}
+const CONSOLE_TAIL: u64 = 64 * 1024;
+
+/// Files saved with `logger.save_file`: name and size.
+fn saved_files(dir: &Path) -> json::Json {
+    fn collect(base: &Path, dir: &Path, found: &mut Vec<(String, u64)>) {
+        for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if file_name(&path).starts_with('.') {
+                continue; // half written
+            }
+            match entry.metadata() {
+                Ok(meta) if meta.is_dir() => collect(base, &path, found),
+                Ok(meta) if meta.is_file() => found.push((slashes(path.strip_prefix(base).unwrap_or(&path)), meta.len())),
+                _ => {}
+            }
+        }
+    }
+    let base = dir.join("files");
+    let mut found = Vec::new();
+    collect(&base, &base, &mut found);
+    found.sort();
+    json::Json::List(found.into_iter().map(|(name, size)| json::obj([("name", json::text(name)), ("size", json::Json::Num(size as f64))])).collect())
 }
 
 fn tree(root: &Path, label: &str) -> String {
@@ -873,8 +1024,18 @@ fn file(root: &Path, dir: &Path, relative: &str) -> Result<Reply, u16> {
         return Err(400);
     }
     let path = dir.join(relative);
+    if relative.starts_with("files/") {
+        // Always a download and never shown as a page: a saved .html must not
+        // run as part of the viewer.
+        let real = path.canonicalize().map_err(|_| 404u16)?;
+        let folder = dir.join("files").canonicalize().map_err(|_| 404u16)?;
+        if !real.starts_with(folder) || !real.is_file() {
+            return Err(404);
+        }
+        return Ok(Reply { content_type: DOWNLOAD, body: real.into_os_string().into_encoded_bytes() });
+    }
     let is_diff = !relative.contains('/') && relative.starts_with("git-") && relative.ends_with(".diff");
-    let content_type = if is_diff { Some("text/plain; charset=utf-8") } else { content_type(&path) }.ok_or(404u16)?;
+    let content_type = if is_diff || relative == "console.log" { Some("text/plain; charset=utf-8") } else { content_type(&path) }.ok_or(404u16)?;
     // Canonical paths also catch a symlink that points out of the log directory.
     let real = path.canonicalize().map_err(|_| 404u16)?;
     let real_root = root.canonicalize().map_err(|_| 404u16)?;
@@ -1009,7 +1170,7 @@ fn exported_experiment(root: &Path, group: &Path, dir: &Path, thin: bool) -> Opt
         })
         .collect();
     Some(format!(
-        r#"{}:{{"metrics":{},"samples":{},"events":{},"histograms":{},"config":{},"run":{},"meta":{},"diffs":{{{}}},"images":[{}]}}"#,
+        r#"{}:{{"metrics":{},"samples":{},"events":{},"histograms":{},"config":{},"run":{},"meta":{},"console":{},"files":{},"diffs":{{{}}},"images":[{}]}}"#,
         quote(&format!("{}/{}", file_name(group), file_name(dir))),
         quote(&if thin { thinned_metrics(&dir.join("metrics.csv"), EXPORT_POINTS) } else { complete_lines(&dir.join("metrics.csv")) }),
         quote(&complete_lines(&dir.join("samples.jsonl"))),
@@ -1018,6 +1179,8 @@ fn exported_experiment(root: &Path, group: &Path, dir: &Path, thin: bool) -> Opt
         quote(&read_text(&dir.join("config.json"))),
         quote(&read_text(&dir.join("run.json"))),
         quote(&read_text(&dir.join("meta.json"))),
+        json::write(&console(dir, CONSOLE_TAIL)),
+        json::write(&saved_files(dir)),
         diffs.join(","),
         images.join(",")
     ))
@@ -1237,6 +1400,49 @@ mod tests {
         assert!(tree.contains(r#""state":{"name":"unknown""#) || tree.contains(r#""name":"running""#), "{tree}");
         assert!(!get("/").contains("window.ALAG_READONLY = true"));
         fs::remove_dir_all(&server.root).unwrap();
+    }
+
+    #[test]
+    fn sends_console_output_and_saved_files() {
+        let root = env::temp_dir().join(format!("alag-files-{}", process::id()));
+        let dir = root.join("g/e");
+        fs::create_dir_all(dir.join("files/plots")).unwrap();
+        fs::write(dir.join("console.log"), "one\ntwo\nthree\n").unwrap();
+        fs::write(dir.join("files/plots/a.html"), "<script>").unwrap();
+        fs::write(dir.join("files/.half.tmp"), "x").unwrap();
+        fs::write(dir.join("config.json"), "{}").unwrap();
+        assert_eq!(console(&dir, 100).get("text").str(), Some("one\ntwo\nthree\n"));
+        assert_eq!(console(&dir, 8).get("text").str(), Some("three\n"), "starts at a whole line");
+        assert_eq!(console(&root, 8), json::Json::Null);
+        assert_eq!(json::write(&saved_files(&dir)), r#"[{"name": "plots/a.html", "size": 8}]"#);
+        assert_eq!(file(&root, &dir, "files/plots/a.html").unwrap().content_type, DOWNLOAD);
+        assert_eq!(file(&root, &dir, "files/../config.json").err(), Some(400));
+        assert_eq!(file(&root, &dir, "files/plots").err(), Some(404));
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.join("config.json"), dir.join("files/link")).unwrap();
+            assert_eq!(file(&root, &dir, "files/link").err(), Some(404));
+        }
+        fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn glances_at_a_run_and_notices_new_rows() {
+        let dir = env::temp_dir().join(format!("alag-glance-{}", process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("metrics.csv");
+        fs::write(&path, "step,time,metric,value\n1,1,loss,3\n2,2,loss,nan\n3,3,loss,1\n3,3,acc,0.5\n").unwrap();
+        let read = |metric: &str| json::parse(&glance(&dir, metric).unwrap()).unwrap();
+        let reply = read("loss");
+        assert_eq!(reply.get("metrics").list().len(), 2);
+        let loss = reply.get("glance");
+        assert_eq!((loss.get("min").num(), loss.get("max").num(), loss.get("last").num()), (Some(1.0), Some(3.0), Some(1.0)));
+        assert_eq!(loss.get("points").list().len(), 2, "the NaN row has no point");
+        assert_eq!(*read("missing").get("glance"), json::Json::Null);
+        File::options().append(true).open(&path).unwrap().write_all(b"4,4,loss,7\n").unwrap();
+        assert_eq!(read("loss").get("glance").get("last").num(), Some(7.0));
+        assert!(glance(&dir.join("nothing"), "loss").is_err());
+        fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

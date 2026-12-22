@@ -15,11 +15,13 @@ Three threads may run beside the training loop:
 import atexit
 import collections
 import csv
+import dataclasses
 import glob
 import io
 import json
 import math
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -30,8 +32,9 @@ import traceback
 import warnings
 import weakref
 import zlib
+from typing import Optional
 
-from . import _record
+from . import _console, _notify, _record
 
 _FLUSH_INTERVAL = 1.0  # seconds between background writes
 _STATUS_INTERVAL = 5.0  # seconds between heartbeats in status.json
@@ -270,10 +273,13 @@ class ALAG:
         stall_after=None,
         record=True,
         all_ranks=False,
+        console=True,
+        notify=None,
         _attach=False,
     ):
         _check_segment("group", group)
         _check_segment("experiment", experiment)
+        _notify.check(notify)
         self.rank = _distributed()[0]
         if all_ranks and self.rank > 0 and not _attach:
             experiment = f"{experiment}-rank{self.rank}"
@@ -329,6 +335,12 @@ class ALAG:
         self._watch_handles = []
         self._watch_ends = []  # each watch's last gradient norm, written at close
         self._ram_total = _ram_total_gb()
+        self._latest = {}  # metric -> last value written, for messages
+        self._notify = notify
+        self._notices = collections.deque()  # (what happened, message) for the status thread
+        self._told = {"nan"} if self._nonfinite else set()  # what a message was already sent about
+        self._targets = {}
+        self._read_targets()
 
         if tags:
             self.tag(*tags)
@@ -359,6 +371,22 @@ class ALAG:
         self._write_lock = threading.Lock()
         self._history = collections.deque()  # (time, step, calls) for speed and ETA
         self.event(self._kind, step=self._auto_step)
+
+        self._lines = {"stdout": _console.Lines(), "stderr": _console.Lines()}
+        self._console_size = 0
+        self._sink = None
+        if console and not _attach:
+            if appending:
+                self._queue.append(("c", "stdout", f"--- resumed {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n"))
+            ref = weakref.ref(self)  # a logger that's dropped can still be collected
+
+            def sink(name, text):
+                logger = ref()
+                if logger is not None and not logger._closed:
+                    logger._queue.append(("c", name, text))
+
+            self._sink = sink
+            _console.start(sink)
 
         self._thread = threading.Thread(target=self._run, name="alag-writer", daemon=True)
         self._thread.start()
@@ -603,6 +631,45 @@ class ALAG:
             pass
         self._add_event("checkpoint", os.path.basename(os.fspath(path)), step, details)
 
+    def save_file(self, path, name=None):
+        """Copy a file into the run, such as a plot, a config or predictions.
+
+        It's kept as ``files/<name>``, by default under its own name, and can be
+        downloaded from the viewer's Run tab. ``name`` may contain slashes.
+        Saving the same name again replaces it. Returns the copy's path.
+
+        The copy is made before this returns, so the original can change after.
+        """
+        self._check_open()
+        path = os.fspath(path)
+        if os.path.isdir(path):
+            raise IsADirectoryError(f"save_file takes one file, and {path} is a folder")
+        name = os.path.basename(path) if name is None else name
+        parts = name.split("/")
+        if "\\" in name or any(p.startswith(".") or not p for p in parts):
+            raise ValueError(f"invalid file name: {name!r}")
+        final = os.path.join(self.path, "files", *parts)
+        os.makedirs(os.path.dirname(final), exist_ok=True)
+        tmp = os.path.join(os.path.dirname(final), f".{parts[-1]}.{os.getpid()}.tmp")
+        try:
+            shutil.copyfile(path, tmp)
+            os.replace(tmp, final)
+        except BaseException:
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            raise
+        return final
+
+    def notify(self, message):
+        """Send a message to the ``notify=`` address, such as "epoch 10 done".
+
+        It goes out from a background thread within a few seconds. Without
+        ``notify=`` it does nothing.
+        """
+        self._check_open()
+        if self._notify is not None:
+            self._notices.append(("", str(message)))
+
     def _add_event(self, kind, name, step, details):
         if step is None:
             step = max(self._auto_step - 1, 0)
@@ -660,6 +727,7 @@ class ALAG:
             return flags if flag in flags else flags + [flag]
 
         _update_json(os.path.join(self._group_path, "flags.json"), [], change)
+        self._read_targets()
 
     def section(self, name, *metrics):
         """Show these metrics' charts under a heading, for the whole group.
@@ -781,6 +849,10 @@ class ALAG:
             finish()
         failed = self._failure is not None
         self._add_event("event", "fail" if failed else "finish", None, {})
+        if self._sink is not None:
+            _console.stop(self._sink)
+            for name in self._lines:
+                self._queue.append(("c", name, None))
         self._closed = True
         _live.discard(self)
         self._stop.set()
@@ -814,6 +886,14 @@ class ALAG:
                 self._note_error(error)
         if self._owns_status:
             self._write_status("failed" if failed else "finished", ended=ended)
+        self._send_notices()
+        if failed:
+            last = self._failure.strip().splitlines()[-1:] or ["failed"]
+            self._send("failed", "\n".join([last[0], self._summary()]))
+        elif self._nonfinite is not None and self._owns_status:
+            self._send("finished, with NaN", self._summary())
+        else:
+            self._send("finished", self._summary())
         if self._log_error:
             warnings.warn(f"alag: some values for {self.path} couldn't be written: {self._log_error}")
         atexit.unregister(self._atexit)
@@ -823,7 +903,10 @@ class ALAG:
 
     def __exit__(self, kind, value, tb):
         if kind is not None and self._failure is None:
-            self._failure = _tail("".join(traceback.format_exception(kind, value, tb)))
+            text = "".join(traceback.format_exception(kind, value, tb))
+            self._failure = _tail(text)
+            if self._sink is not None:  # Python prints it only after this logger has closed
+                self._queue.append(("c", "stderr", text))
         self.close()
 
     def _peak_ram(self):
@@ -833,6 +916,80 @@ class ALAG:
         if own is None and not self._tree_peak:
             return None
         return max(own or 0.0, self._tree_peak)
+
+    # ---------- messages ----------
+
+    def _read_targets(self):
+        """The group's flags by metric, to send a message when this run reaches one."""
+        if self._notify is None:
+            return
+        targets = {}
+        flags = _read_json(os.path.join(self._group_path, "flags.json"), [])
+        for flag in flags if isinstance(flags, list) else []:
+            if isinstance(flag, dict) and isinstance(flag.get("value"), (int, float)):
+                targets.setdefault(flag.get("metric"), []).append(flag)
+        self._targets = targets
+
+    def _check_targets(self, metric, step, value):
+        for flag in self._targets.get(metric, ()):
+            key = ("flag", metric, flag.get("direction"), flag["value"], flag.get("step"))
+            below = flag.get("direction") == "below"
+            if key in self._told or not (value < flag["value"] if below else value > flag["value"]):
+                continue
+            self._told.add(key)
+            by = flag.get("step")
+            late = isinstance(by, (int, float)) and step > by
+            self._notices.append((
+                "reached a target" + (", late" if late else ""),
+                f"{metric} is {value:.4g} at step {step:,}. The target was {flag.get('direction')} {flag['value']:g} by step {by:,}."
+                if isinstance(by, (int, float)) else f"{metric} is {value:.4g} at step {step:,}.",
+            ))
+
+    def _look_for_trouble(self):
+        """Queue a message when a value turns NaN or the training code goes quiet."""
+        if self._nonfinite is not None and "nan" not in self._told:
+            self._told.add("nan")
+            bad = self._nonfinite
+            value = "NaN" if bad["value"] == "nan" else str(bad["value"])
+            self._notices.append(("hit " + value, f"{bad['metric']} was {value} at step {bad['step']:,}. The run is still going."))
+        quiet = time.time() - (self._last_log or self._started)
+        gap = self._log_interval()
+        # The same limits the viewer uses to call a run stalled.
+        limit = self._stall_after or max(600.0, 20 * gap if gap else 0)
+        if quiet <= limit:
+            self._told.discard("stalled")
+        elif "stalled" not in self._told:
+            self._told.add("stalled")
+            self._notices.append(("stalled", f"No log() for {_duration(quiet)}, but the process is still alive.\n{self._summary()}"))
+
+    def _log_interval(self):
+        if len(self._history) < 2:
+            return None
+        first, last = self._history[0], self._history[-1]
+        return (last[0] - first[0]) / (last[2] - first[2]) if last[2] > first[2] else None
+
+    def _summary(self):
+        """Such as "step 5,000 · 2h 14m · val/loss 0.41"."""
+        parts = [f"step {max(self._auto_step - 1, 0):,}", _duration(time.time() - self._started)]
+        names = [n for n in self._latest if not n.startswith("system/")]
+        names.sort(key=lambda n: (not n.startswith(("val", "test", "eval")), "loss" not in n and "acc" not in n))
+        parts += [f"{n} {self._latest[n]:.4g}" for n in names[:3]]
+        return " · ".join(parts)
+
+    def _send_notices(self):
+        while self._notices:
+            self._send(*self._notices.popleft())
+
+    def _send(self, what, message):
+        if self._notify is None:
+            return
+        name = f"{self.group}/{self.experiment}"
+        details = {"run": name, "event": what or "message", "step": max(self._auto_step - 1, 0)}
+        try:
+            _notify.send(self._notify, f"{name} {what}".strip(), message, details)
+        except Exception as error:  # a message that can't be sent never stops a run
+            # The address may be a secret, so it isn't repeated here.
+            self._warn_once(("notify",), f"couldn't send a notification: {type(error).__name__}. Later failures are skipped quietly.")
 
     # ---------- background work ----------
 
@@ -866,8 +1023,10 @@ class ALAG:
             "samples.jsonl": io.StringIO(),
             "events.jsonl": io.StringIO(),
             "histograms.jsonl": io.StringIO(),
+            "console.log": io.StringIO(),
         }
         writer = csv.writer(chunks["metrics.csv"], lineterminator="\n")
+        idle = set(self._lines)  # streams nothing was printed to since the last drain
         while queue:
             entry = queue.popleft()
             if entry[0] == "m":
@@ -885,6 +1044,14 @@ class ALAG:
                     if not math.isfinite(value) and self._nonfinite is None and not key.startswith("system/"):
                         self._nonfinite = {"metric": key, "step": step, "value": str(value)}
                     writer.writerow((step, f"{when:.3f}", key, value))
+                    if self._notify is not None:
+                        self._latest[key] = value
+                        if key in self._targets:
+                            self._check_targets(key, step, value)
+            elif entry[0] == "c":
+                idle.discard(entry[1])
+                lines = self._lines[entry[1]]
+                self._keep_output(lines.finish() if entry[2] is None else lines.feed(entry[2]), chunks["console.log"])
             else:
                 name = {"s": "samples.jsonl", "e": "events.jsonl", "h": "histograms.jsonl"}[entry[0]]
                 try:
@@ -893,12 +1060,14 @@ class ALAG:
                     self._warn_once(("json", name), f"skipped a record for {name}: {error}")
                     continue
                 chunks[name].write(line + "\n")
+        for name in idle:
+            self._keep_output(self._lines[name].settle(), chunks["console.log"])
         for name, chunk in chunks.items():
             text = self._pending.pop(name, "") + chunk.getvalue()
             if not text:
                 continue
             try:
-                with open(self._file_path(name), "a", newline="") as f:
+                with open(self._file_path(name), "a", newline="", encoding="utf-8", errors="replace") as f:
                     f.write(text)
             except OSError as error:
                 self._pending[name] = text  # kept for the next try
@@ -907,12 +1076,27 @@ class ALAG:
                 if self._log_error and not self._pending:
                     self._log_error = None
 
+    def _keep_output(self, lines, out):
+        for line in lines:
+            if self._console_size > _console.MAX_BYTES:
+                return
+            self._console_size += len(line) + 1
+            if self._console_size > _console.MAX_BYTES:
+                line = f"--- output past {_console.MAX_BYTES // 1_000_000} MB isn't saved ---"
+            out.write(line + "\n")
+
     def _heartbeat(self):
         while not self._stop.wait(_STATUS_INTERVAL):
             try:
                 self._write_status("running")
+                if self._notify is not None:
+                    self._look_for_trouble()
             except Exception as error:
                 self._note_error(error)
+            # One per beat: a few slow sends in a row would delay the heartbeat
+            # long enough for the run to look killed.
+            if self._notices:
+                self._send(*self._notices.popleft())
 
     def _write_status(self, state, ended=None):
         now = time.time()
@@ -954,6 +1138,7 @@ class ALAG:
         process = psutil.Process()
         psutil.cpu_percent()  # the first reading is meaningless, it starts the count
         gpus = True
+        disk, disk_at = _disk_counters(psutil), time.monotonic()
         while not self._stop.wait(_SYSTEM_INTERVAL):
             try:
                 tree = _tree_ram_gb(psutil, process)
@@ -961,7 +1146,15 @@ class ALAG:
                     ("system/cpu_percent", psutil.cpu_percent()),
                     ("system/ram_used_gb", psutil.virtual_memory().used / 2**30),
                     ("system/process_ram_gb", process.memory_info().rss / 2**30),
+                    ("system/disk_used_percent", psutil.disk_usage(self.path).percent),
                 ]
+                before, before_at = disk, disk_at
+                disk, disk_at = _disk_counters(psutil), time.monotonic()
+                if before and disk:
+                    span = disk_at - before_at
+                    # Counters restart when a disk is unplugged, so never below 0.
+                    items.append(("system/disk_read_mb_s", max(0, disk[0] - before[0]) / 2**20 / span))
+                    items.append(("system/disk_write_mb_s", max(0, disk[1] - before[1]) / 2**20 / span))
                 if tree is not None:
                     items.append(("system/process_tree_ram_gb", tree))
                     self._tree_peak = max(self._tree_peak, tree)
@@ -974,6 +1167,25 @@ class ALAG:
                 continue
             step = max(self._auto_step - 1, 0)
             self._queue.append(("m", step, time.time(), items))
+
+
+def _disk_counters(psutil):
+    """Bytes read from and written to every disk since boot, or None where unknown."""
+    try:
+        counters = psutil.disk_io_counters()
+    except Exception:
+        return None
+    return counters and (counters.read_bytes, counters.write_bytes)
+
+
+def _duration(seconds):
+    seconds = int(seconds)
+    if seconds < 60:
+        return f"{seconds}s"
+    minutes, hours = seconds // 60, seconds // 3600
+    if hours < 1:
+        return f"{minutes}m"
+    return f"{hours}h {minutes % 60}m" if hours < 48 else f"{hours // 24}d {hours % 24}h"
 
 
 def _first_wrong_line(output, expected):
@@ -1426,6 +1638,135 @@ def load(path="logs", include_archived=False):
     out = pd.concat(frames, ignore_index=True, sort=False)
     out.columns.name = None
     return out
+
+
+# The same words as the viewer's; a test keeps them equal.
+_LOWER = frozenset(
+    "loss err error errors perplexity ppl wer cer mse mae rmse nll cost "
+    "regret wrong fail failures latency time seconds".split()
+)
+_HIGHER = frozenset(
+    "acc accuracy f1 bleu rouge auc precision recall score reward return map "
+    "iou dice em exact correct pass win success".split()
+)
+
+
+def _guess_goal(metric):
+    words = re.split(r"[^a-z0-9]+", metric.rsplit("/", 1)[-1].lower())
+    if any(w in _LOWER for w in words):
+        return "min"
+    if any(w in _HIGHER or w.startswith("acc") for w in words):
+        return "max"
+    return None
+
+
+def _ended_badly(run):
+    """Whether a run failed, hit NaN or was killed, so its numbers stop early."""
+    status = _read_json(os.path.join(run, "status.json"), None)
+    if not isinstance(status, dict):
+        return False
+    killed = status.get("state") == "running" and time.time() - status.get("heartbeat", 0) > 30
+    return status.get("state") == "failed" or bool(status.get("nan")) or killed
+
+
+@dataclasses.dataclass(frozen=True)
+class Best:
+    """The run ``best()`` found, and where it did best."""
+
+    path: str  #: the run's folder
+    metric: str
+    value: float
+    step: int
+    checkpoint: Optional[str]  #: the checkpoint logged nearest to that step, if any
+    checkpoint_step: Optional[int]
+    config: dict
+
+
+def best(path, metric, direction=None, include_failed=False, include_archived=False):
+    """The run with the best value of a metric, and its nearest checkpoint.
+
+    ``path`` is a run, a group or a whole logs folder. ``direction`` is
+    ``"min"`` or ``"max"``; without it, the group's ``logger.goal`` or the
+    metric's name decides. Runs that failed, were killed or hit NaN are left
+    out, as in the viewer, unless ``include_failed=True``.
+
+    The checkpoint is the one from ``logger.checkpoint`` closest to the best
+    step. Raises ``ValueError`` when no run logged the metric.
+    """
+    if direction not in (None,) + _GOALS:
+        raise ValueError('direction must be "min" or "max"')
+    found, skipped = None, 0
+    for run in _runs_under(os.fspath(path)):
+        meta = _read_json(os.path.join(run, "meta.json"), {})
+        if not include_archived and isinstance(meta, dict) and meta.get("archived"):
+            continue
+        if direction is None:
+            layout = _read_json(os.path.join(os.path.dirname(run), "layout.json"), {})
+            goal = (layout.get("goals") or {}).get(metric) if isinstance(layout, dict) else None
+            direction = goal if goal in _GOALS else _guess_goal(metric)
+        point = _best_point(run, metric, direction)
+        if point is None:
+            continue
+        if direction is None:
+            raise ValueError(f"can't tell whether lower or higher {metric} is better; pass direction=\"min\" or \"max\"")
+        if not include_failed and _ended_badly(run):
+            skipped += 1
+            continue
+        if found is None or (point[0] < found[1][0] if direction == "min" else point[0] > found[1][0]):
+            found = (run, point)
+    if found is None:
+        more = f" ({skipped} left out because they ended badly; include_failed=True counts them)" if skipped else ""
+        raise ValueError(f"no run under {os.fspath(path)} has a value of {metric}{more}")
+    run, (value, step) = found
+    checkpoint = None
+    try:
+        with open(os.path.join(run, "events.jsonl"), encoding="utf-8") as f:
+            for line in f:
+                try:
+                    event = json.loads(line)
+                except ValueError:
+                    continue
+                file = (event.get("details") or {}).get("path") if event.get("kind") == "checkpoint" else None
+                if file and (checkpoint is None or abs(event["step"] - step) <= abs(checkpoint[1] - step)):
+                    checkpoint = (file, event["step"])
+    except OSError:
+        pass
+    config = _read_json(os.path.join(run, "config.json"), {})
+    return Best(run, metric, value, step, *(checkpoint or (None, None)), config)
+
+
+def _best_point(run, metric, direction):
+    """(value, step) of the best finite value, or None if there isn't one."""
+    out = None
+    try:
+        with open(os.path.join(run, "metrics.csv"), newline="", encoding="utf-8", errors="replace") as f:
+            for row in csv.reader(f):
+                if len(row) != 4 or row[2] != metric:
+                    continue
+                try:
+                    value, step = float(row[3]), int(float(row[0]))
+                except ValueError:
+                    continue
+                if math.isfinite(value) and (out is None or (value < out[0] if direction == "min" else value > out[0])):
+                    out = (value, step)
+    except OSError:
+        pass
+    return out
+
+
+def find(path, where, include_archived=False):
+    """The folders of the runs that match a search, newest first.
+
+    ``alag.find("logs/sweep", "val/acc > 0.9 and lr < 1e-3")`` uses the same
+    search as the viewer's filter box and ``alag status --where``.
+    """
+    command = [_binary(), "status", os.fspath(path), "--json", "--where", where]
+    if include_archived:
+        command.append("--all")
+    done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8")
+    if done.returncode:
+        raise ValueError(done.stderr.strip().split("\n")[0].replace("error: ", "", 1))
+    return [run["path"] for run in json.loads(done.stdout)["runs"]]
 
 
 # ---------- notebooks ----------

@@ -138,11 +138,13 @@ def test_system_metrics_use_the_latest_step(tmp_path, monkeypatch):
         logger.log({"loss": 1}, step=40)
         time.sleep(0.2)
     system = [r for r in rows(logger) if r["metric"].startswith("system/")]
-    assert {r["metric"] for r in system} == {
+    # Some containers don't report disk traffic.
+    assert {r["metric"] for r in system} - {"system/disk_read_mb_s", "system/disk_write_mb_s"} == {
         "system/cpu_percent",
         "system/ram_used_gb",
         "system/process_ram_gb",
         "system/process_tree_ram_gb",
+        "system/disk_used_percent",
         "system/gpu0_util_percent",
     }
     assert {r["step"] for r in system} == {"40"}

@@ -93,6 +93,26 @@ The command runs through `sh` (`cmd` on Windows) with these variables set:
 
 `alag watch` still exits with the run's code, whatever the command does.
 
+## Messages from the run itself
+
+`notify=` sends a message from the training process, so there's no second terminal to keep open. The quickest way to get one on your phone is [ntfy](https://ntfy.sh): install its app, subscribe to a topic with a name nobody will guess, and pass its address:
+
+```python
+logger = ALAG("my-group", "my-run", notify="https://ntfy.sh/my-secret-topic")
+```
+
+You get a message when the run finishes, fails, hits NaN, stalls, or reaches a [flag](logging.md#flags), with its step, time and main values. Send your own with `logger.notify("epoch 10 done")`.
+
+Slack and Discord webhook addresses work too. Any other address gets a JSON `POST` with `title`, `message`, `run`, `event` and `step`. For anything else, pass a function:
+
+```python
+logger = ALAG("my-group", "my-run", notify=lambda title, message: send_email(title, message))
+```
+
+Messages go out in the background, and one that can't be sent warns once and never stops the run. The address isn't written to the logs, but keep it out of git: anyone who has it can post to it, and on ntfy.sh can read it.
+
+A process that's killed can't send anything. To hear about that as well, use `alag watch --exec` above.
+
 ## `alag check`
 
 After a short smoke run, check that it logged everything it should have:

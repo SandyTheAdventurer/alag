@@ -12,9 +12,10 @@
   --text: #0b0b0b; --text-2: #52514e; --text-3: #6f6e69; --accent: #2a6dc8;
   --line-strong: #8a8983; --good: #0b7a50; --bad: #b42f37; --warn: #9a5b00;
   /* Runs 1-4 draw solid and 5-8 dashed, so each group of four is picked to stay
-     apart for red-green colour blindness, and every colour has 3:1 on the page. */
-  --s1:#1f6fc5; --s2:#d0581a; --s3:#0d8a5f; --s4:#a8509a;
-  --s5:#6a52c9; --s6:#a87b00; --s7:#00838a; --s8:#c7366e;
+     apart for red-green and blue-yellow colour blindness (a difference of 11 or
+     more in OKLab x100), and every colour has 3:1 on the page. */
+  --s1:#385cc9; --s2:#e45b0c; --s3:#0d9b6b; --s4:#954b85;
+  --s5:#764cc5; --s6:#b38002; --s7:#048197; --s8:#ca2f5d;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -22,14 +23,14 @@
     --surface: #1a1a19; --panel: #222221; --line: #363633; --grid: #2c2c2a;
     --text: #f0efec; --text-2: #c3c2b7; --text-3: #9c9b92; --accent: #5b9bea;
     --line-strong: #76756f; --good: #4cc08f; --bad: #f07a7a; --warn: #e0a24a;
-    --s1:#4a90e2; --s2:#e8743b; --s3:#2fae7e; --s4:#cf7cc4;
-    --s5:#9b8cf0; --s6:#d6a531; --s7:#2bb3b8; --s8:#ec6a93;
+    --s1:#497de3; --s2:#fb7f1b; --s3:#64b883; --s4:#d091d9;
+    --s5:#9484f7; --s6:#d3ae2d; --s7:#26b9ca; --s8:#f26480;
   }
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body {
-  display: grid; grid-template-columns: 280px minmax(0, 1fr);
+  display: grid; grid-template-columns: 320px minmax(0, 1fr);
   background: var(--surface); color: var(--text);
   font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -62,7 +63,7 @@ html { scrollbar-color: var(--line-strong) transparent; }
 .row .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
 .group > .row { font-weight: 600; }
 .group > .row .count { color: var(--text-3); font-weight: 400; font-size: 12px; }
-.exp { margin-left: 14px; }
+.exp { margin-left: 8px; }
 .key { display: inline-block; vertical-align: middle; flex: none; width: 16px; height: 0; border-top: 2px solid transparent; }
 .live {
   flex: none; font-size: 11px; color: var(--text-2);
@@ -197,6 +198,14 @@ pre.text mark { background: color-mix(in srgb, var(--s8) 32%, transparent); colo
 .textlabel { display: block; margin-top: 8px; font-size: 12px; color: var(--text-2); }
 .runcard ul { margin: 4px 0 0; padding-left: 18px; font-size: 12px; color: var(--text-2); }
 .runcard pre.text { max-height: 220px; }
+.runcard h4 { margin: 8px 0 2px; font-size: 12px; font-weight: 600; }
+.runcard .files p, .runcard .console p { margin: 4px 0; font-size: 12px; color: var(--text-2); }
+.runcard .files .size { margin-left: 8px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.runcard .files a { overflow-wrap: anywhere; }
+.runcard .files a, .runcard .console a { color: var(--accent); }
+.runcard .console { margin-top: 8px; }
+.runcard .console summary { font-size: 12px; font-weight: 600; cursor: pointer; }
+.runcard .console pre.text { max-height: 340px; overflow: auto; }
 td.details { white-space: normal; max-width: 460px; color: var(--text-2); font-size: 12px; overflow-wrap: anywhere; }
 .kind { font-size: 11px; color: var(--text-2); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
 #diff { width: min(900px, calc(100vw - 32px)); background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
@@ -274,7 +283,45 @@ td.best { font-weight: 700; }
 .grouplabel { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
 .live.done { border-color: transparent; color: var(--text-3); padding: 0; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#runsbtn, #scrim { display: none; }
+#runsbtn, #scrim, #optionsbtn { display: none; }
+#options { display: contents; }
+#treetools { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px 8px; margin-top: 8px; font-size: 12px; color: var(--text-2); }
+#treetools label { display: contents; }
+#treetools select { min-width: 0; width: 100%; background: var(--surface); border: 1px solid var(--line-strong); border-radius: 6px; padding: 2px 4px; }
+#treetools .wide { grid-column: 2 / -1; }
+.filterline { display: flex; gap: 8px; }
+.filterline #filter { flex: 1; min-width: 0; }
+#filterhint { margin: 4px 0 0; font-size: 12px; color: var(--text-2); }
+#livebtn { white-space: nowrap; }
+.spark { flex: none; display: block; width: 36px; height: 16px; fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; overflow: visible; }
+.row .value { flex: none; width: 46px; text-align: right; white-space: nowrap; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.group > .row.exp { font-weight: 400; font-size: 13px; }
+.exp .name { display: flex; }
+.exp .name .start { overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.exp .name .end { flex: none; white-space: pre; }
+.row .key.none { visibility: hidden; }
+.row .progress { flex-basis: 100%; padding-left: 21px; font-size: 11px; color: var(--text-2); }
+#legend .link { padding: 0 4px; }
+#legend.open { max-height: 30vh; overflow-y: auto; }
+#legend .ramp { width: 72px; height: 6px; border-radius: 3px; }
+#tip .tiprow { padding: 0 4px; margin: 0 -4px; border-radius: 4px; }
+#tip .tiprow.near { background: var(--panel); }
+#tip .tiprow.near .label { color: var(--text); font-weight: 600; }
+#tip .gap { color: var(--text-3); padding: 1px 0; }
+#helpbtn kbd { font-size: 11px; }
+#big { width: calc(100vw - 48px); height: calc(100dvh - 48px); max-width: none; max-height: none; padding: 10px 14px; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
+#big::backdrop { background: #0006; }
+#big .bigbody { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; height: 100%; }
+#big .chart { display: flex; flex-direction: column; min-height: 0; border: 0; padding: 0; }
+#big .chart h3 { font-size: 16px; }
+#big .chart canvas { flex: 1; min-height: 0; height: 0; }
+#big .flaglist { max-height: 25%; overflow-y: auto; }
+.biglist { overflow-y: auto; min-height: 0; font-size: 13px; }
+.biglist .head { color: var(--text-2); font-size: 12px; margin: 4px 6px 6px; }
+.biglist button { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; background: none; padding: 4px 6px; border-radius: 5px; cursor: pointer; text-align: left; }
+.biglist button:hover, .biglist button:focus-visible { background: var(--panel); }
+.biglist .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.biglist .num { color: var(--text-2); font-variant-numeric: tabular-nums; }
 #hint { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin-top: 6px; font-size: 13px; color: var(--text-2); }
 #hint[hidden] { display: none; }
 #notice { position: fixed; z-index: 8; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 12px;
@@ -329,7 +376,7 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 @media (pointer: coarse) {
-  #tabs button, .barbtn, .menu > button, #reset, .tool, .segment button, .row, .picksel button, .notecard .actions button, .rowcontrols button { min-height: 44px; }
+  #tabs button, .barbtn, .menu > button, #reset, .biglist button, .tool, .segment button, .row, .picksel button, .notecard .actions button, .rowcontrols button { min-height: 44px; }
   .tool.more, .fold { min-width: 44px; min-height: 44px; }
   select, input[type=search], input[type=text] { min-height: 40px; }
 }
@@ -338,14 +385,25 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
   body { grid-template-columns: minmax(0, 1fr); }
   /* The run list becomes a drawer, so charts start at the top of the screen. */
   #panel { position: fixed; z-index: 10; inset: 0 auto 0 0; width: min(320px, 86vw); transform: translateX(-102%);
-    transition: transform .22s cubic-bezier(.2, .8, .2, 1); box-shadow: 4px 0 24px #0003; }
-  body.drawer #panel { transform: none; }
-  #runsbtn { display: inline-flex; }
+    transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+  body.drawer #panel { transform: none; box-shadow: 4px 0 24px #0003; }
+  #runsbtn { display: inline-flex; align-items: center; }
   body.drawer #scrim:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 9; background: #0005; }
   #bar { padding: 8px 12px; }
   #content { padding: 12px 12px 40px; }
-  #tabs { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  /* Only the Runs button and the tabs stay on screen. The chart controls open from
+     Options, and the run list already shows each run's color. */
+  #controls { gap: 6px 8px; }
+  #tabs { order: 2; flex-wrap: nowrap; overflow-x: auto; flex: 0 0 100%; scrollbar-width: none; }
   #tabs button { flex: none; }
+  #tabs.more { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+  #optionsbtn:not([hidden]) { display: inline-flex; align-items: center; margin-left: auto; }
+  #options { display: none; }
+  body.options #options { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; order: 3; flex: 0 0 100%; padding: 4px 0 2px; }
+  body.options #options #chartfilter { flex: 0 0 100%; width: auto; }
+  #legend { display: none; }
+  #big { width: 100vw; height: 100dvh; max-width: none; max-height: none; border: 0; border-radius: 0; }
+  #big .bigbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 34%); }
   .charts { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
@@ -353,9 +411,18 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
 <body>
 <aside id="panel">
   <header>
-    <div class="brand"><h1>ALAG</h1><button id="helpbtn" class="link" aria-haspopup="dialog">Help</button></div>
+    <div class="brand"><h1>ALAG</h1><button id="helpbtn" class="link" aria-haspopup="dialog">Help <kbd>?</kbd></button></div>
     <p id="exported" hidden></p>
-    <input id="filter" type="search" placeholder="Filter experiments" aria-label="Filter experiments">
+    <div class="filterline">
+      <input id="filter" type="search" placeholder="Filter, or val/loss &lt; 0.5" aria-label="Filter experiments" aria-describedby="filterhint" title="A name, tag or note, or a search such as val/acc > 0.9 and lr < 1e-3">
+      <button id="livebtn" class="barbtn" aria-pressed="false" title="Show only runs that are training or stalled, with their progress" hidden>Live</button>
+    </div>
+    <p id="filterhint" role="status" hidden></p>
+    <div id="treetools">
+      <label><span>Show</span> <select id="treemetric" class="wide" title="The metric beside each run: its best value, or its latest when best isn't known, and its curve"></select></label>
+      <label><span>Sort</span> <select id="treesort"><option value="name">Name</option><option value="best">Value</option><option value="new">Newest</option></select></label>
+      <label><span>Color</span> <select id="colorby" title="Color the runs one by one, or by the value of a setting"></select></label>
+    </div>
     <label id="showarchived" class="control" hidden><input type="checkbox"> <span>Show archived</span></label>
   </header>
   <div id="tree"></div>
@@ -374,6 +441,8 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
         <button role="tab" id="tab-run" aria-controls="content" data-tab="run" aria-selected="false">Run</button>
         <button role="tab" id="tab-notes" aria-controls="content" data-tab="notes" aria-selected="false">Notes</button>
       </div>
+      <button id="optionsbtn" class="barbtn" aria-controls="options" aria-expanded="false">Options</button>
+      <div id="options">
       <input id="chartfilter" type="search" placeholder="Filter charts  ( / )" aria-label="Filter charts" data-tabs="charts images">
       <label class="control" data-tabs="charts">Smoothing <input id="smooth" type="range" min="0" max="0.99" step="0.01" value="0"><span id="smoothval">0</span></label>
       <label class="control" data-tabs="charts">X axis <select id="xaxis"><option value="step">Step</option><option value="time">Elapsed time</option><option value="wall">Clock time</option></select></label>
@@ -382,6 +451,7 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
       <label class="control" data-tabs="charts table" title="Draw runs that share settings as one line, the mean with a band of ± one standard deviation">Merge <select id="merge"><option value="off">Off</option><option value="seeds">Seeds</option></select></label>
       <label class="control" data-tabs="charts" id="viewlabel" hidden>View <select id="view"></select></label>
       <button id="select" class="barbtn" data-tabs="charts" aria-pressed="false" title="Select charts to pin, hide, overlay or save as a view">Select</button>
+      </div>
       <button id="reset" hidden>Reset zoom</button>
     </div>
     <div id="legend"></div>
@@ -394,15 +464,19 @@ h2.sectionhead .sep { color: var(--text-3); font-weight: 400; }
 <div id="scrim" hidden></div>
 <div id="notice" role="status" hidden></div>
 <div id="announce" class="sr" aria-live="polite"></div>
+<dialog id="big"></dialog>
 <dialog id="help" aria-labelledby="helptitle">
   <h2 id="helptitle">Shortcuts</h2>
   <table class="keys">
     <tr><th scope="row"><kbd>/</kbd></th><td>Filter charts</td></tr>
     <tr><th scope="row"><kbd>f</kbd></th><td>Filter runs</td></tr>
+    <tr><th scope="row"><kbd>1</kbd> to <kbd>8</kbd></th><td>Open a tab</td></tr>
+    <tr><th scope="row"><kbd>?</kbd></th><td>Show these shortcuts</td></tr>
     <tr><th scope="row"><kbd>Esc</kbd></th><td>Close a menu or dialog, leave Select</td></tr>
     <tr><th scope="row">Drag on a chart</th><td>Zoom into that range, on every chart</td></tr>
     <tr><th scope="row">Double-click a chart</th><td>Zoom back out</td></tr>
     <tr><th scope="row"><kbd>←</kbd> <kbd>→</kbd> on a chart</th><td>Step through values; <kbd>Home</kbd> and <kbd>End</kbd> jump to the ends</td></tr>
+    <tr><th scope="row"><kbd>Enter</kbd> on a chart</th><td>Expand it to the whole window</td></tr>
     <tr><th scope="row"><kbd>Alt</kbd>-click a run</th><td>Show only that run</td></tr>
     <tr><th scope="row"><kbd>Shift</kbd>-click a run</th><td>Select every run from the last one clicked</td></tr>
   </table>
@@ -473,6 +547,9 @@ const state = {
   markers: OPTIONS.markers, baseline: null, resultsSystem: false,
   sampleKind: null, sampleCase: null, sampleDiffers: false, sampleFilter: "", sampleSteps: {},
   eventKinds: { event: true, text: true, checkpoint: true, session: true },
+  treeMetric: load("alag.treeMetric", null),   // null picks the main metric, "" shows none
+  treeSort: load("alag.treeSort", "name"), colorBy: load("alag.colorBy", null),
+  liveOnly: false, legendOpen: false, found: null,
   version: 0,            // bumped whenever what the charts show changes
   meta: new Map(),       // experiment id -> {note, tags}
   flags: new Map(),      // group name -> [flag]
@@ -496,6 +573,8 @@ function exportFetch(url) {
   if (pathname === "/api/tree") body = JSON.stringify(EXPORT.tree);
   else if (pathname === "/api/config") body = saved.config ?? "";
   else if (pathname === "/api/json") body = saved[f] ?? "";
+  else if (pathname === "/api/console") body = JSON.stringify(saved.console ?? null);
+  else if (pathname === "/api/files") body = JSON.stringify(saved.files ?? []);
   else if (pathname === "/api/images") body = JSON.stringify(saved.images ?? []);
   else if (pathname === "/api/metrics") body = first ? saved.metrics ?? "" : "";
   else if (pathname === "/api/lines") body = first ? saved[f] ?? "" : "";
@@ -587,9 +666,65 @@ function readTheme() {
   palette = Array.from({ length: SLOTS }, (_, i) => css.getPropertyValue("--s" + (i + 1)).trim());
   for (const name of ["surface", "line", "grid", "text", "text-2", "text-3"]) ink[name] = css.getPropertyValue("--" + name).trim();
 }
-const colorOf = slot => slot < 0 ? ink["text-2"] : palette[slot % SLOTS];
-const screenTheme = () => ({ ...ink, series: palette });
-const dashOf = slot => slot < 0 ? [] : DASHES[Math.floor(slot / 4) % DASHES.length];
+// The color of a run's slot: by default the slot's own, or its value of a setting.
+const colorOf = slot => slot < 0 ? ink["text-2"] : slotColor(slot, screenTheme());
+const slotColor = (slot, theme) => tints().of.get(slot)?.color(theme) ?? theme.series[slot % SLOTS];
+// An overlay of one run colors by metric instead, and says so with colorIndex.
+const strokeOf = (s, theme) => s.colorIndex === undefined ? slotColor(s.slot, theme)
+  : s.colorIndex < 0 ? theme["text-2"] : theme.series[s.colorIndex % SLOTS];
+const screenTheme = () => ({ ...ink, series: palette, ramp: matchMedia("(prefers-color-scheme: dark)").matches ? RAMP_DARK : RAMP });
+const slotDash = slot => DASHES[Math.floor(slot / 4) % DASHES.length];
+const dashOf = slot => slot < 0 ? [] : tints().of.get(slot)?.dash ?? slotDash(slot);
+
+/* Color by a setting: numbers go along one hue, further from the background as
+   they grow, and words get the runs' own colors. Every stop has 3:1 on the page. */
+const RAMP = ["#6394d4", "#2a6dc8", "#0d3f85", "#041d45"];
+const RAMP_DARK = ["#2f6cb8", "#5b9bea", "#a5cbf7", "#e6f1fe"];
+function rampColor(stops, t) {
+  const at = Math.max(0, Math.min(1, t)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(at));
+  const part = (hex, k) => parseInt(hex.slice(1 + 2 * k, 3 + 2 * k), 16);
+  return "#" + [0, 1, 2].map(k => Math.round(part(stops[i], k) + (part(stops[i + 1], k) - part(stops[i], k)) * (at - i)).toString(16).padStart(2, "0")).join("");
+}
+const NO_VALUE = { text: "no value", color: theme => theme["text-3"], dash: [2, 3] };
+let tintCache = null;
+// Which color each slot has, and the key that explains them. Empty when coloring run by run.
+function tints() {
+  if (tintCache?.version === state.version) return tintCache;
+  tintCache = { version: state.version, of: new Map(), scale: null };
+  const key = state.colorBy;
+  if (!key) return tintCache;
+  const textOf = exp => flatten(exp.config ?? {}, "", {})[key];
+  const texts = selectedExperiments().map(({ exp }) => textOf(exp)).filter(v => v !== undefined);
+  const numbers = texts.every(isNumber);
+  const valueOf = exp => { const text = textOf(exp); return numbers && text !== undefined ? +text : text; };
+  const runs = selectedExperiments().map(({ exp, slot }) => ({ slot, value: valueOf(exp) }));
+  const values = [...new Set(runs.map(run => run.value).filter(v => v !== undefined))];
+  if (!values.length) return tintCache;
+  let tintFor, scale;
+  if (numbers) {
+    values.sort((a, b) => a - b);
+    const lo = values[0], hi = values[values.length - 1], log = lo > 0 && hi / lo >= 20;
+    // A few values are spread evenly, so neighbours stay easy to tell apart.
+    const place = v => values.length <= 6 ? values.indexOf(v) / Math.max(1, values.length - 1)
+      : log ? Math.log(v / lo) / Math.log(hi / lo) : (v - lo) / (hi - lo);
+    tintFor = v => ({ text: fmt(v), color: theme => rampColor(theme.ramp, place(v)), dash: [] });
+    scale = values.length <= 6 ? values.map(tintFor) : { from: fmt(lo), to: fmt(hi) };
+  } else {
+    values.sort((a, b) => compareCells(String(a), String(b)));
+    tintFor = v => { const i = values.indexOf(v); return { text: String(v), color: theme => theme.series[i % SLOTS], dash: slotDash(i) }; };
+    scale = values.map(tintFor);
+  }
+  const tint = value => value === undefined ? NO_VALUE : tintFor(value);
+  for (const { slot, value } of runs) tintCache.of.set(slot, tint(value));
+  for (const item of displayItems()) {
+    if (item.members.length < 2) continue;
+    const own = new Set(item.members.map(valueOf));   // a merged line of several values has none of its own
+    tintCache.of.set(item.slot, tint(own.size === 1 ? [...own][0] : undefined));
+  }
+  if (Array.isArray(scale) && [...tintCache.of.values()].includes(NO_VALUE)) scale.push(NO_VALUE);
+  tintCache.scale = scale;
+  return tintCache;
+}
 const lineKey = slot => keyFor({ slot });
 function freeSlot() {
   const used = new Set(state.selected.values());
@@ -647,6 +782,11 @@ function mergeKey(exp) {
   }
   return exp.id;
 }
+// Settings with at least two values among the selected runs, to color by.
+function colorSettings() {
+  const configs = selectedExperiments().map(({ exp }) => flatten(exp.config ?? {}, "", {}));
+  return [...new Set(configs.flatMap(c => Object.keys(c)))].filter(key => key && !SEED_KEY.test(key) && new Set(configs.map(c => c[key])).size > 1).sort();
+}
 // Settings that differ between the selected runs, for the Merge menu.
 function varyingSettings() {
   const configs = selectedExperiments().map(({ exp }) => flatten(exp.config ?? {}, "", {}));
@@ -679,6 +819,7 @@ function displayItems() {
 function renderTree() {
   const tree = $("tree");
   const scroll = tree.scrollTop;
+  pendingRows = [];
   tree.replaceChildren();
   const needle = state.filter.toLowerCase();
   if (!state.tree.groups.length) {
@@ -693,17 +834,24 @@ function renderTree() {
     if (item.members.length > 1) drawnAs.set(exp.id, item.label);
   }
   treeOrder = [];
+  const metric = treeMetric();
+  syncTreeTools(metric);
+  const focus = document.activeElement?.closest?.("#tree .exp")?.dataset.id;
+  let any = false;
   for (const group of state.tree.groups) {
     const visible = group.experiments.filter(e => {
       const hidden = isArchived(idOf(group.name, e.name));
       archived += hidden;
       return state.showArchived || !hidden;
     });
-    const shown = visible.filter(e => {
+    let shown = visible.filter(e => {
       const meta = state.meta.get(idOf(group.name, e.name)) ?? {};
-      return [group.name, e.name, meta.note ?? "", ...(meta.tags ?? [])].join("\n").toLowerCase().includes(needle);
+      return state.found?.has(idOf(group.name, e.name)) ||
+        [group.name, e.name, meta.note ?? "", ...(meta.tags ?? [])].join("\n").toLowerCase().includes(needle);
     });
+    if (state.liveOnly) shown = shown.filter(isLive).sort((a, b) => (b.state.name === "stalled") - (a.state.name === "stalled"));
     if (!shown.length) continue;
+    any = true;
     const box = el("div", "group");
     const ids = shown.map(e => idOf(group.name, e.name));
     const on = ids.filter(id => state.selected.has(id)).length;
@@ -735,27 +883,49 @@ function renderTree() {
     box.append(head);
 
     if (!fold) {
+      const stats = new Map(metric ? shown.map(item => [item, statOf(group.name, item, metric)]) : []);
+      const goal = metric ? goalIn(group.name, metric) : null;
+      const valueOf = item => { const st = stats.get(item); return st ? (goal ? st[goal] : st.last) ?? null : null; };
+      if (state.treeSort === "new") shown.sort((a, b) => a.age - b.age);
+      if (state.treeSort === "best" && metric) {
+        shown.forEach(item => wantGlance(group.name, item, metric));
+        shown.sort((a, b) => {
+          const x = valueOf(a), y = valueOf(b);
+          return x === null || y === null ? (x === null) - (y === null) : goal === "min" ? x - y : y - x;
+        });
+      }
+      const shared = commonStart(shown.map(item => item.name));
+      const draw = sparkScale([...stats.values()]);
       for (const item of shown) {
         const id = idOf(group.name, item.name);
         treeOrder.push(id);
         const row = el("label", "row exp" + (isArchived(id) ? " archived" : ""));
+        row.dataset.id = id;
         const check = el("input");
         check.type = "checkbox";
         check.checked = state.selected.has(id);
         check.onchange = () => { setSelected(id, check.checked); lastClicked = id; refresh(); };
         row.onclick = event => runClick(event, id);
-        const label = el("span", "name", item.name);
+        const label = runName(item.name, shared);
+        check.setAttribute("aria-label", item.name);
         const meta = state.meta.get(id) ?? {};
         label.title = [item.name, item.state ? describeState(item.state) : "", meta.note ?? ""].filter(Boolean).join("\n\n");
         row.append(check, label);
         const badge = stateBadge(item);
         if (badge) row.append(badge);
         if (isArchived(id)) row.append(el("span", "live archived", "archived"));
-        if (state.selected.has(id)) {
-          const key = lineKey(drawnSlot.get(id) ?? state.selected.get(id));
-          if (drawnAs.has(id)) key.title = "Drawn as part of " + drawnAs.get(id);
-          row.append(key);
+        const slot = state.selected.has(id) ? drawnSlot.get(id) ?? state.selected.get(id) : null;
+        if (metric) {
+          const value = valueOf(item);
+          const number = el("span", "value", value === null ? "" : fmt(value));
+          number.title = metric + (goal ? " · best" : " · latest");
+          row.append(draw(stats.get(item), slot === null ? null : colorOf(slot)), number);
+          pendingRows.push([row, group.name, item, metric]);
         }
+        const key = slot === null ? el("i", "key none") : lineKey(slot);
+        if (slot !== null && drawnAs.has(id)) key.title = "Drawn as part of " + drawnAs.get(id);
+        row.append(key);
+        if (state.liveOnly) row.append(el("span", "progress", describeState(item.state)));
         if (meta.tags?.length) {
           const tags = el("span", "tags");
           for (const tag of meta.tags) tags.append(el("span", "tag", tag));
@@ -766,11 +936,211 @@ function renderTree() {
     }
     tree.append(box);
   }
+  if (!any && state.liveOnly) {
+    const none = el("div", "empty", needle ? "No live runs match the filter." : "Nothing is training right now.");
+    const all = el("button", "link", "Show all runs");
+    all.onclick = () => { state.liveOnly = false; renderTree(); };
+    none.append(el("br"), all);
+    tree.append(none);
+  }
+  if (!any && !state.liveOnly && needle && !searchError) tree.append(el("div", "empty", "No runs match."));
+  // Half a search is an error while it's being typed, so runs that match as plain text win.
+  $("filterhint").hidden = !searchError || any;
+  $("filterhint").textContent = searchError && searchError[0].toUpperCase() + searchError.slice(1);
   const toggle = $("showarchived");
   toggle.hidden = !archived;
   toggle.querySelector("input").checked = state.showArchived;
   toggle.querySelector("span").textContent = "Show archived (" + archived + ")";
   tree.scrollTop = scroll;
+  if (focus) tree.querySelector(`.exp[data-id="${CSS.escape(focus)}"] input`)?.focus();
+  glanceVisible();
+  // With no run selected yet, one look at a run tells which metrics there are.
+  const first = state.tree.groups[0];
+  if (!metric && state.treeMetric !== "" && !state.selected.size && !treeMetrics().length) wantGlance(first.name, first.experiments[0], "");
+}
+
+/* ---------- searching by value ---------- */
+// "val/acc > 0.9 and lr < 1e-3" is answered by the server, which has every
+// run's metrics and settings, not only those of the selected ones.
+const isSearch = text => /[<>=!~]/.test(text);
+let searchError = "", searchCount = 0, searchTimer = 0;
+async function runSearch() {
+  const text = state.filter.trim(), count = ++searchCount;
+  if (!isSearch(text)) {
+    state.found = null;
+    searchError = "";
+    return;
+  }
+  if (EXPORT) {
+    searchError = "Searching by value needs the ALAG server; this file filters by name, tag and note.";
+    renderTree();
+    return;
+  }
+  const reply = await request("/api/search?q=" + encodeURIComponent(text)).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (count !== searchCount || !reply) return;   // more was typed since
+  const found = reply.ids ? new Set(reply.ids) : null;
+  const same = searchError === (reply.error ?? "") && JSON.stringify([...found ?? []]) === JSON.stringify([...state.found ?? []]);
+  searchError = reply.error ?? "";
+  state.found = found;
+  if (!same) renderTree();
+}
+
+// Runs of a sweep often start alike and differ at the end, so a long name
+// leaves out the shared start and keeps its last characters in view.
+function commonStart(names) {
+  if (names.length < 2) return 0;
+  let n = 0;
+  while (n < names[0].length && names.every(name => name[n] === names[0][n])) n++;
+  while (n && !/[-_.= ]/.test(names[0][n - 1])) n--;   // cut between words
+  return n;
+}
+function runName(name, shared) {
+  const label = el("span", "name");
+  const text = name.length > 15 && shared > 2 ? "…" + name.slice(shared) : name;
+  const cut = text.length > 15 ? text.length - 8 : text.length;
+  label.append(el("span", "start", text.slice(0, cut)), el("span", "end", text.slice(cut)));
+  return label;
+}
+
+/* ---------- the metric beside each run ---------- */
+const isLive = item => !EXPORT && (item.state?.name === "running" || item.state?.name === "stalled");
+const MAIN_METRIC = /^(val|valid|validation|test|eval)[/_.]/i;
+function goalIn(group, metric) {
+  const set = state.layouts.get(group)?.goals?.[metric];
+  return set === "min" || set === "max" ? set : guessGoal(metric);
+}
+const glanceNames = new Set();   // metrics of runs that were only glanced at
+function treeMetrics() {
+  const names = new Set(glanceNames);
+  for (const exp of experiments.values()) for (const name of exp.series.keys()) names.add(name);
+  const system = name => name.startsWith("system/");
+  return [...names].sort((a, b) => system(a) - system(b) || a.localeCompare(b));
+}
+// The chosen metric, or the main one: the first val, test or eval metric with a direction.
+function treeMetric() {
+  if (state.treeMetric === "") return null;
+  const names = treeMetrics();
+  if (names.includes(state.treeMetric)) return state.treeMetric;
+  const goals = names.filter(name => !name.startsWith("system/") && goalOf(name));
+  return goals.find(name => MAIN_METRIC.test(name)) ?? goals[0] ?? null;
+}
+function syncTreeTools(metric) {
+  const fill = (select, options, value) => {
+    const signature = JSON.stringify(options);
+    if (select.dataset.options !== signature) {
+      select.dataset.options = signature;
+      select.replaceChildren(...options.map(([v, label]) => new Option(label, v)));
+    }
+    select.value = value;
+  };
+  fill($("treemetric"), [["", "No metric"], ...treeMetrics().map(name => [name, name])], metric ?? "");
+  const settings = colorSettings();
+  if (state.colorBy && !settings.includes(state.colorBy)) settings.push(state.colorBy);
+  fill($("colorby"), [["", "Each run"], ...settings.map(key => [key, "By " + key])], state.colorBy ?? "");
+  $("treesort").value = state.treeSort;
+  $("treesort").querySelector("[value=best]").disabled = !metric;
+  const live = state.tree.groups.flatMap(g => g.experiments.filter(e => isLive(e) && !isArchived(idOf(g.name, e.name)))).length;
+  const button = $("livebtn");
+  button.hidden = !live && !state.liveOnly;
+  button.textContent = "Live · " + live;
+  button.setAttribute("aria-pressed", String(state.liveOnly));
+}
+const localStats = new WeakMap();
+function localStat(series) {
+  const n = series.y.length, hit = localStats.get(series);
+  if (hit?.n === n) return hit;
+  const stat = { n, min: null, max: null, last: null, points: [] };
+  const slices = 20;
+  for (let k = 0; k < slices; k++) {
+    let lo = -1, hi = -1;
+    for (let i = Math.floor(k * n / slices); i < Math.floor((k + 1) * n / slices); i++) {
+      if (!Number.isFinite(series.y[i])) continue;
+      if (lo < 0 || series.y[i] < series.y[lo]) lo = i;
+      if (hi < 0 || series.y[i] > series.y[hi]) hi = i;
+      stat.last = series.y[i];
+    }
+    if (lo < 0) continue;
+    stat.min = Math.min(stat.min ?? Infinity, series.y[lo]);
+    stat.max = Math.max(stat.max ?? -Infinity, series.y[hi]);
+    for (const i of new Set([Math.min(lo, hi), Math.max(lo, hi)])) stat.points.push([series.step[i], series.y[i]]);
+  }
+  localStats.set(series, stat);
+  return stat;
+}
+// Selected runs are already loaded. For the others the server sends a few numbers.
+const glances = new Map();
+const glanceQueue = [];
+let glancing = 0, pendingRows = [], glanceTimer = null;
+const loadedHere = (id, metric) => (EXPORT || state.selected.has(id)) && experiments.get(id)?.series.has(metric);
+function statOf(group, item, metric) {
+  const id = idOf(group, item.name);
+  if (loadedHere(id, metric)) return localStat(experiments.get(id).series.get(metric));
+  return glances.get(id + "\n" + metric)?.stat ?? null;
+}
+function wantGlance(group, item, metric) {
+  const id = idOf(group, item.name), key = id + "\n" + metric, had = glances.get(key);
+  if (loadedHere(id, metric)) return;
+  // A run still being written is asked about at most every 10 seconds.
+  if (had && (had.waiting || had.size === item.size || Date.now() - had.at < 10000)) return;
+  glances.set(key, { size: item.size, at: Date.now(), waiting: true, stat: had?.stat ?? null });
+  glanceQueue.push({ group, item, metric, key, size: item.size });
+  nextGlance();
+}
+async function nextGlance() {
+  if (glancing >= 4 || !glanceQueue.length) return;
+  glancing++;
+  const { group, item, metric, key, size } = glanceQueue.shift();
+  let stat = null;
+  try {
+    if (EXPORT) {
+      const exp = experiment(group, item.name);
+      exp.size = item.size;
+      await fetchMetrics(exp);
+    } else {
+      const reply = await request("/api/glance?g=" + encodeURIComponent(group) + "&e=" + encodeURIComponent(item.name) + "&m=" + encodeURIComponent(metric));
+      const data = reply.ok ? await reply.json() : null;
+      for (const name of data?.metrics ?? []) glanceNames.add(name);
+      stat = data?.glance ?? null;
+    }
+  } catch {}
+  glances.set(key, { size, at: Date.now(), waiting: false, stat });
+  glancing--;
+  clearTimeout(glanceTimer);
+  glanceTimer = setTimeout(renderTree, 60);
+  nextGlance();
+}
+// Only the runs scrolled into view are asked about, so a long list stays cheap.
+function glanceVisible() {
+  const box = $("tree").getBoundingClientRect();
+  if (!box.height) return;
+  for (const [row, group, item, metric] of pendingRows) {
+    const at = row.getBoundingClientRect();
+    if (at.bottom > box.top - 100 && at.top < box.bottom + 100) wantGlance(group, item, metric);
+  }
+}
+$("tree").addEventListener("scroll", glanceVisible, { passive: true });
+// Draws a group's curves on one scale, so a run that does badly looks it. The
+// scale leaves out the most extreme points, or one spike would flatten every curve.
+function sparkScale(stats) {
+  const points = stats.flatMap(st => st?.points ?? []);
+  const ys = points.map(p => p[1]).sort((a, b) => a - b);
+  const lo = ys[Math.floor((ys.length - 1) * 0.02)], hi = ys[Math.ceil((ys.length - 1) * 0.98)];
+  let x0 = Infinity, x1 = -Infinity;
+  for (const [x] of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
+  return (stat, color) => {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "spark");
+    svg.setAttribute("viewBox", "0 0 36 16");
+    svg.setAttribute("aria-hidden", "true");
+    if (!stat?.points.length) return svg;
+    const path = document.createElementNS(ns, "path");
+    const at = stat.points.map(([x, y]) => round2((x - x0) / (x1 - x0 || 1) * 34 + 1) + " " + round2(15 - Math.max(0, Math.min(1, (y - lo) / (hi - lo || 1))) * 14));
+    path.setAttribute("d", "M" + at.join("L") + (at.length === 1 ? "h.01" : ""));
+    if (color) path.setAttribute("stroke", color);
+    svg.append(path);
+    return svg;
+  };
 }
 
 // Alt-click shows one run alone; Shift-click selects every run from the last one clicked.
@@ -794,7 +1164,8 @@ const BADGES = { running: "live", finished: "done", stalled: "stalled", nan: "Na
 const ENDED_BADLY = new Set(["failed", "killed", "nan"]);
 function stateBadge(item) {
   const s = item.state;
-  if (!s || !BADGES[s.name] || (EXPORT && s.name === "running")) return null;
+  // A finished run has no badge, so the ones that need a look stand out.
+  if (!s || !BADGES[s.name] || s.name === "finished" || (EXPORT && s.name === "running")) return null;
   const badge = el("span", "live " + s.name, BADGES[s.name]);
   badge.title = describeState(s);
   return badge;
@@ -815,15 +1186,45 @@ function clock(seconds) {
   return date.toLocaleDateString("en-US", near ? { weekday: "short" } : { month: "short", day: "numeric" }) + " " + time;
 }
 
+// One line of runs, with the rest behind "+N more", or what the colors mean when
+// they follow a setting. The run list shows every run's color as well.
 function renderLegend() {
-  const legend = $("legend");
+  const legend = $("legend"), list = displayItems(), { scale } = tints();
+  const signature = JSON.stringify([list.map(({ label, slot }) => [label, slot]), state.colorBy, scale, scale && ink.text, ink.surface, state.legendOpen, legend.parentNode.clientWidth, merging()]);
+  if (legend.dataset.signature === signature) return;
+  legend.dataset.signature = signature;
   legend.replaceChildren();
-  const list = displayItems();
+  legend.classList.toggle("open", state.legendOpen);
   if (list.length < 2 && !merging()) return;
-  for (const { label, slot } of list) {
+  const add = (mark, text) => {
     const item = el("span");
-    item.append(lineKey(slot), document.createTextNode(label));
+    item.append(...[mark, document.createTextNode(text)].filter(Boolean));
     legend.append(item);
+  };
+  if (scale) add(null, state.colorBy);
+  if (Array.isArray(scale)) {
+    for (const tint of scale) {
+      const key = el("i", "key");
+      key.style.borderTop = "2px " + (!tint.dash.length ? "solid" : tint.dash[0] <= 2 ? "dotted" : "dashed") + " " + tint.color(screenTheme());
+      add(key, tint.text);
+    }
+  } else if (scale) {
+    const bar = el("i", "ramp");
+    bar.style.background = "linear-gradient(to right, " + screenTheme().ramp.join(", ") + ")";
+    const item = el("span");
+    item.append(scale.from, bar, scale.to);
+    legend.append(item);
+  } else for (const { label, slot } of list) add(lineKey(slot), label);
+
+  const items = [...legend.children], top = items[0].offsetTop;
+  if (items[items.length - 1].offsetTop === top) return;
+  const more = el("button", "link", "Show fewer");
+  more.setAttribute("aria-expanded", String(state.legendOpen));
+  more.onclick = () => { state.legendOpen = !state.legendOpen; renderLegend(); $("legend").querySelector("button")?.focus(); };
+  legend.append(more);
+  for (let left = items.length - 1; !state.legendOpen && left > 0 && more.offsetTop > top; left--) {
+    items[left].remove();
+    more.textContent = "+" + (items.length - left) + " more";
   }
 }
 
@@ -903,6 +1304,13 @@ async function fetchExtras(exp) {
     if (text !== exp.runText) {
       exp.runText = text;
       exp.run = parseJSON(text, null);
+      changed = true;
+    }
+    const [output, files] = await Promise.all(["console", "files"].map(kind =>
+      request("/api/" + kind + "?" + query(exp)).then(r => r.ok ? r.json() : null).catch(() => null)));
+    if (JSON.stringify([output, files]) !== JSON.stringify([exp.output, exp.files])) {
+      exp.output = output;
+      exp.files = files;
       changed = true;
     }
   }
@@ -1040,9 +1448,11 @@ async function poll() {
       for (const item of group.experiments) state.meta.set(idOf(group.name, item.name), parseJSON(item.meta, {}));
     }
     if (flagsChanged) state.version++;
+    if (linkedRuns) checkLinkedRuns();
     if (!state.hadSaved && !state.selected.size) autoSelect();
     if (JSON.stringify(tree) !== before) {
       renderTree();
+      if (isSearch(state.filter)) runSearch();   // new values can match
       if (state.tab === "notes") render();   // e.g. "Move to trash" turns on when a run stops
     }
 
@@ -1051,7 +1461,11 @@ async function poll() {
       if (state.selected.has(idOf(group.name, item.name))) experiment(group.name, item.name).size = item.size;
     }
     const results = await Promise.all(list.map(async ({ exp }) => [usesSeries(exp) ? await fetchSeries(exp) : await fetchMetrics(exp), await fetchExtras(exp)]));
-    if (flagsChanged || layoutChanged || results.some(([m, x]) => m || x)) render();
+    if (flagsChanged || layoutChanged || results.some(([m, x]) => m || x)) {
+      render();
+      renderTree();   // values, curves and the settings to color by
+      if (state.zoom) fetchDetail();
+    }
   } catch (error) {
     console.warn("ALAG: update failed", error);
   } finally {
@@ -1705,9 +2119,8 @@ function buildScene(metric, list, flags, o) {
   const prims = [];
   const text = (x, y, value, color, anchor, extra) => prims.push({ k: "text", x, y, text: value, color, anchor, size, ...extra });
   const line = (pts, color, width, extra) => prims.push({ k: "line", pts, color, width, dash: [], alpha: 1, ...extra });
-  const seriesColor = slot => theme.series[slot % SLOTS];
   // Each line carries its color and dash: a run's slot normally, a metric's in an overlay.
-  const lineColor = s => seriesColor(s.colorIndex ?? s.slot);
+  const lineColor = s => strokeOf(s, theme);
   const lineDash = s => s.dash ?? dashOf(s.slot);
 
   let top = 8;
@@ -1776,7 +2189,7 @@ function buildScene(metric, list, flags, o) {
     for (const run of segments(pick(s.xs, s.ys, x0, x1, columns, usable))) {
       const pts = run.map(i => [px(s.xs[i]), y(s.ys[i])]);
       if (pts.length === 1) pts.push([pts[0][0] + 0.01, pts[0][1]]);
-      line(pts, lineColor(s), 2, { dash: lineDash(s), clip: true });
+      line(pts, lineColor(s), 2, { dash: lineDash(s), clip: true, of: s });
     }
   }
 
@@ -1813,7 +2226,7 @@ function buildScene(metric, list, flags, o) {
   const labelSize = size - 1, rows = [-Infinity, -Infinity, -Infinity], labelled = new Set();
   for (const m of markers) {
     const at = Math.round(m.px) + 0.5;
-    const color = m.neutral ? theme["text-2"] : seriesColor(m.colorIndex);
+    const color = m.neutral ? theme["text-2"] : slotColor(m.slot, theme);
     if (m.kind === "checkpoint") {
       line([[at, plot.b - 6], [at, plot.b]], color, 1.5, { clip: true });
       continue;
@@ -1932,6 +2345,7 @@ function drawChart(chart) {
     renderFlagList(chart, flags);
     renderStyleKey(chart);
     renderOffChart(chart);
+    if (chart.big) renderRunList(chart);
   }
   const ctx = canvas.getContext("2d");
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -1940,7 +2354,15 @@ function drawChart(chart) {
   if (!scene) return;
   paintCanvas(ctx, scene);
 
-  const { plot } = scene;
+  const { plot } = scene, theme = screenTheme();
+  if (chart.near && chart.list.includes(chart.near) && chart.list.length > 1) {
+    // The line under the pointer comes forward and the others step back.
+    ctx.save();
+    ctx.beginPath(); ctx.rect(plot.l, plot.t, plot.r - plot.l, plot.b - plot.t); ctx.clip();
+    if (chart.list.length > 4) { ctx.globalAlpha = 0.45; ctx.fillStyle = theme.surface; ctx.fillRect(plot.l, plot.t, plot.r - plot.l, plot.b - plot.t); }
+    ctx.restore();
+    paintCanvas(ctx, { ...scene, prims: scene.prims.filter(p => p.of === chart.near).map(p => ({ ...p, width: 3 })) });
+  }
   if (chart.drag) {
     const a = Math.max(plot.l, Math.min(chart.drag.from, chart.drag.to));
     const b = Math.min(plot.r, Math.max(chart.drag.from, chart.drag.to));
@@ -1949,22 +2371,38 @@ function drawChart(chart) {
     ctx.fillRect(a, plot.t, b - a, plot.b - plot.t);
     ctx.globalAlpha = 1;
   }
-  if (chart.hoverX !== undefined) {
+  // Every chart marks the position being read on one of them.
+  const hoverX = chart.hoverX ?? crosshair.x;
+  chart.crossed = hoverX !== undefined && hoverX >= scene.x0 && hoverX <= scene.x1;
+  if (chart.crossed) {
     ctx.strokeStyle = ink["text-3"];
     ctx.lineWidth = 1;
-    const at = Math.round(scene.px(chart.hoverX)) + 0.5;
+    const at = Math.round(scene.px(hoverX)) + 0.5;
     ctx.beginPath(); ctx.moveTo(at, plot.t); ctx.lineTo(at, plot.b); ctx.stroke();
     for (const s of chart.list) {
-      const i = nearest(s.xs, chart.hoverX);
-      if (i < 0 || Math.abs(s.xs[i] - chart.hoverX) > (scene.x1 - scene.x0) * 0.05) continue;
+      const i = nearest(s.xs, hoverX);
+      if (i < 0 || Math.abs(s.xs[i] - hoverX) > (scene.x1 - scene.x0) * 0.05) continue;
       const v = scene.y(s.ys[i]);
       if (!Number.isFinite(v)) continue;
-      ctx.fillStyle = colorOf(s.colorIndex ?? s.slot);
+      ctx.fillStyle = strokeOf(s, theme);
       ctx.strokeStyle = ink.surface;
       ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(scene.px(s.xs[i]), v, 4, 0, 7); ctx.fill(); ctx.stroke();
     }
   }
+}
+const crosshair = { x: undefined, frame: 0 };
+function moveCrosshair(x) {
+  crosshair.x = x;
+  if (crosshair.frame) return;
+  crosshair.frame = requestAnimationFrame(() => {
+    crosshair.frame = 0;
+    for (const chart of charts.values()) {
+      if (chart.hoverX !== undefined || (crosshair.x === undefined && !chart.crossed)) continue;
+      const { top, bottom } = chart.canvas.getBoundingClientRect();
+      if (chart.crossed || (bottom > 0 && top < innerHeight)) drawChart(chart);
+    }
+  });
 }
 // Event lines of the runs on a chart. Checkpoints and resumes have their own
 // switches in the Events menu; other events go by name.
@@ -2026,8 +2464,8 @@ function markersFor(list) {
         if (added.has(key)) continue;
         added.add(key);
         const who = runs.length === perLine.length ? "every run" : runs.length <= 3 ? runs.join(", ") : runs.length + " runs";
-        out.push({ ...m, neutral: true, colorIndex: -1, slot: -1, run: who });
-      } else out.push({ ...m, colorIndex: s.slot, slot: s.slot, run: s.label });
+        out.push({ ...m, neutral: true, slot: -1, run: who });
+      } else out.push({ ...m, slot: s.slot, run: s.label });
     }
   }
   return out;
@@ -2111,7 +2549,7 @@ function flagsForChart(chart) {
 function keyFor(s) {
   const key = el("i", "key");
   const dash = s.dash ?? dashOf(s.slot);
-  key.style.borderTopColor = colorOf(s.colorIndex ?? s.slot);
+  key.style.borderTopColor = s.slot === -1 ? ink["text-2"] : strokeOf(s, screenTheme());
   key.style.borderTopStyle = !dash.length ? "solid" : dash[0] <= 2 ? "dotted" : "dashed";
   return key;
 }
@@ -2153,6 +2591,7 @@ function renderOffChart(chart) {
   } else box.append(button("Fit to most runs", () => { chart.full = false; drawChart(chart); }));
 }
 
+const TIP_ROWS = 10;
 function showTip(chart, event) {
   const tip = $("tip");
   const scene = chart.scene;
@@ -2167,8 +2606,10 @@ function showTip(chart, event) {
     if (i >= 0 && (snapped === null || Math.abs(s.xs[i] - target) < Math.abs(snapped - target))) snapped = s.xs[i];
   }
   chart.hoverX = snapped;
+  moveCrosshair(snapped);
   tip.replaceChildren(el("div", "head", xTitle() + " " + fmtX(snapped)));
   const spoken = [xTitle() + " " + fmtX(snapped)];
+  const rows = [], ended = [];
   for (const s of chart.list) {
     const i = nearest(s.xs, snapped);
     const row = el("div", "tiprow");
@@ -2177,8 +2618,7 @@ function showTip(chart, event) {
       while (last >= 0 && !Number.isFinite(s.ys[last])) last--;
       const words = "ended at " + fmtX(s.xs[Math.max(last, 0)]) + " (" + BADGES[s.ended] + ")";
       row.append(keyFor(s), el("strong", "", "ended"), el("span", "label", s.label + " · " + words));
-      tip.append(row);
-      spoken.push(s.label + " " + words);
+      ended.push({ row, words: s.label + " " + words });
       continue;
     }
     if (i < 0 || Math.abs(s.xs[i] - snapped) > (scene.x1 - scene.x0) * 0.05) continue;
@@ -2186,9 +2626,33 @@ function showTip(chart, event) {
     const value = s.hist ? fmt(shownValue) + " (" + fmt(s.tipLo[i]) + " to " + fmt(s.tipHi[i]) + ")"
       : s.std && !s.real ? fmt(shownValue) + " ± " + fmt(s.std[i]) : fmt(shownValue);
     row.append(keyFor(s), el("strong", "", value), el("span", "label", s.label));
-    tip.append(row);
-    spoken.push(s.label + " " + value);
+    rows.push({ s, y: s.ys[i], row, words: s.label + " " + value });
   }
+  // Highest first, the order the lines have on the chart.
+  const rank = v => Number.isFinite(v) ? v : -Infinity;
+  rows.sort((a, b) => rank(b.y) - rank(a.y) || 0);
+  const pointerY = event.clientY - rect.top;
+  let near = null, gap = 28;
+  if (!event.keys) for (const r of rows) {
+    const off = Math.abs(scene.y(r.y) - pointerY);
+    if (off < gap) { gap = off; near = r; }
+  }
+  chart.near = near?.s;
+  if (rows.length > 1) near?.row.classList.add("near");
+  // With many runs the ends matter most, and the one under the pointer.
+  const long = rows.length > TIP_ROWS, edge = Math.floor(TIP_ROWS / 2);
+  let skipped = 0;
+  const flush = () => { if (skipped) tip.append(el("div", "gap", "… " + skipped + " more")); skipped = 0; };
+  rows.forEach((r, i) => {
+    if (long && i >= edge && i < rows.length - edge && r !== near) { skipped++; return; }
+    flush();
+    tip.append(r.row);
+    spoken.push(r.words);
+  });
+  if (long && ended.length > 3) {
+    tip.append(el("div", "gap", ended.length + " runs ended earlier"));
+    spoken.push(ended.length + " runs ended earlier");
+  } else for (const { row, words } of ended) { tip.append(row); spoken.push(words); }
   for (const m of scene.markers.filter(m => Math.abs(m.px - pointer) <= 5)) {
     const row = el("div", "tiprow");
     row.append(lineKey(m.neutral ? -1 : m.slot), el("strong", "", m.name), el("span", "label", m.run));
@@ -2205,7 +2669,8 @@ function showTip(chart, event) {
 }
 function hideTip(chart) {
   $("tip").style.display = "none";
-  chart.hoverX = undefined;
+  chart.hoverX = chart.near = undefined;
+  moveCrosshair(undefined);
   drawChart(chart);
 }
 function setZoom(zoom) {
@@ -2328,7 +2793,7 @@ function makeSectionForm(chart) {
 /* ---------- exports ---------- */
 const PAPER = {
   surface: "#ffffff", grid: "#e6e5e1", line: "#8f8e88", text: "#0b0b0b", "text-2": "#3f3e3b", "text-3": "#52514e",
-  series: ["#1f6fc5", "#d0581a", "#0d8a5f", "#a8509a", "#6a52c9", "#a87b00", "#00838a", "#c7366e"],
+  ramp: RAMP, series: ["#385cc9", "#e45b0c", "#0d9b6b", "#954b85", "#764cc5", "#b38002", "#048197", "#ca2f5d"],
 };
 function paperScene(chart) {
   const list = linesFor(chart);
@@ -2457,7 +2922,6 @@ function toLatex(chart) {
   const list = linesFor(chart);
   const flags = flagsForChart(chart);
   const { x0, x1, usable } = plotRange(list, flags, chart.full);
-  const colorIndex = s => (s.colorIndex ?? s.slot) % SLOTS;
   const dashName = dash => !dash.length ? "" : dash.length > 2 ? ", dashdotted" : dash[0] <= 2 ? ", densely dotted" : ", densely dashed";
   const num = v => Number(v.toPrecision(6));
   const coords = pts => pts.map(([x, y]) => `(${num(x)},${y === null ? "nan" : num(y)})`).join(" ");
@@ -2467,8 +2931,10 @@ function toLatex(chart) {
     "  \\centering",
   ];
   const markers = markersFor(list).filter(m => m.x >= x0 && m.x <= x1);
-  const used = [...new Set(list.map(colorIndex).concat(markers.filter(m => !m.neutral).map(m => m.colorIndex % SLOTS)))];
-  for (const slot of used) out.push(`  \\definecolor{alag${slot + 1}}{HTML}{${PAPER.series[slot].slice(1).toUpperCase()}}`);
+  const markerColor = m => slotColor(m.slot, PAPER);
+  const used = [...new Set(list.map(s => strokeOf(s, PAPER)).concat(markers.filter(m => !m.neutral).map(markerColor)))];
+  const colorName = hex => "alag" + (used.indexOf(hex) + 1);
+  for (const hex of used) out.push(`  \\definecolor{${colorName(hex)}}{HTML}{${hex.slice(1).toUpperCase()}}`);
   out.push("  \\begin{tikzpicture}", "    \\begin{axis}[");
   const options = [
     "width=\\linewidth", "height=0.62\\linewidth",
@@ -2480,7 +2946,7 @@ function toLatex(chart) {
   if (state.zoom) options.push(`xmin=${num(x0)}`, `xmax=${num(x1)}`);
   out.push(options.map(option => "      " + option).join(",\n"), "    ]");
   for (const s of list) {
-    const color = "alag" + (colorIndex(s) + 1);
+    const color = colorName(strokeOf(s, PAPER));
     const shown = pick(s.xs, s.ys, x0, x1, LATEX_COLUMNS, usable);
     if (s.lo) {
       const kept = shown.filter(i => i >= 0 && usable(s.lo[i]));
@@ -2499,7 +2965,7 @@ function toLatex(chart) {
   }
   // Event lines, drawn across the whole height with their names at the top.
   for (const m of markers) {
-    const color = m.neutral ? "black!60" : "alag" + (m.colorIndex % SLOTS + 1);
+    const color = m.neutral ? "black!60" : colorName(markerColor(m));
     if (m.kind === "checkpoint") {
       out.push(`    \\draw[${color}, thick] ({axis cs:${num(m.x)},1}|-{rel axis cs:0,0}) -- ++(0,4pt);`);
       continue;
@@ -2655,7 +3121,7 @@ function makeChart(def) {
   };
   canvas.onpointermove = event => {
     if (state.selecting) return;
-    if (chart.drag) { chart.drag.to = local(event); $("tip").style.display = "none"; chart.hoverX = undefined; drawChart(chart); }
+    if (chart.drag) { chart.drag.to = local(event); $("tip").style.display = "none"; chart.hoverX = chart.near = undefined; moveCrosshair(undefined); drawChart(chart); }
     else showTip(chart, event);
   };
   canvas.onpointerup = event => {
@@ -2673,12 +3139,13 @@ function makeChart(def) {
       drawChart(chart);
     }
   };
-  canvas.onpointerleave = () => { if (document.activeElement !== canvas) hideTip(chart); };
+  canvas.onpointerleave = () => { if (!canvas.matches(":focus-visible")) hideTip(chart); };
   canvas.ondblclick = () => { if (!state.selecting) setZoom(null); };
   // Arrow keys step through the values; a screen reader hears each one.
   canvas.tabIndex = 0;
   canvas.onkeydown = event => {
     const scene = chart.scene;
+    if (event.key === "Enter" && !chart.big && !state.selecting) { event.preventDefault(); expandChart(chart); return; }
     if (!scene || !chart.list.length) return;
     const xs = [...new Set(chart.list.flatMap(s => s.xs.filter(x => x >= scene.x0 && x <= scene.x1)))].sort((a, b) => a - b);
     if (!xs.length) return;
@@ -2690,7 +3157,7 @@ function makeChart(def) {
     event.preventDefault();
     const x = xs[Math.max(0, Math.min(xs.length - 1, to))];
     const rect = canvas.getBoundingClientRect();
-    showTip(chart, { clientX: rect.left + scene.px(x), clientY: rect.top + scene.plot.t + 8 });
+    showTip(chart, { clientX: rect.left + scene.px(x), clientY: rect.top + scene.plot.t + 8, keys: true });
     $("announce").textContent = chart.spoken ?? "";
   };
   canvas.onblur = () => hideTip(chart);
@@ -2699,7 +3166,7 @@ function makeChart(def) {
 // The buttons in a chart's corner. Rebuilt when the chart's definition or pins change.
 function setTools(chart) {
   const def = chart.def, name = chartName(def), tools = chart.tools;
-  const signature = JSON.stringify([def, isPinned(name), isHidden(name)]);
+  const signature = JSON.stringify([def, isPinned(name), isHidden(name), !!chart.big]);
   if (tools.dataset.signature === signature) return;
   tools.dataset.signature = signature;
   tools.replaceChildren();
@@ -2712,14 +3179,16 @@ function setTools(chart) {
   };
   const overlay = def.kind === "overlay";
   chart.canvas.setAttribute("aria-label", (overlay ? "Line chart of " + def.metrics.join(", ") : "Line chart of " + name) + ". Arrow keys read the values.");
-  tool(isPinned(name) ? "Unpin" : "Pin", () => togglePin(name));
-  tool(isHidden(name) ? "Unhide" : "Hide", () => toggleIn("hidden", name));
+  if (!chart.big) {
+    tool(isPinned(name) ? "Unpin" : "Pin", () => togglePin(name));
+    tool(isHidden(name) ? "Unhide" : "Hide", () => toggleIn("hidden", name));
+  }
   // Everything else is under one button, so each chart shows its name, not ten buttons.
   const wrap = el("div", "toolmenu");
   const more = el("button", "tool more");
   more.append(icon("more"));
   more.setAttribute("aria-label", "More for " + name);
-  more.title = "More: " + (overlay ? "edit, normalize, delete, " : READONLY ? "section, overlay, " : "section, flag, overlay, ") + "download";
+  more.title = "More: " + (chart.big ? "" : "expand, ") + (overlay ? "edit, normalize, delete, " : READONLY ? "section, overlay, " : "section, flag, overlay, ") + "download";
   const menu = el("div", "popover toolpop");
   menu.hidden = true;
   menu.id = "menu-" + (++menuCount);
@@ -2734,6 +3203,7 @@ function setTools(chart) {
   };
   const fill = () => {
     menu.replaceChildren();
+    if (!chart.big) item(menu, "Expand", () => expandChart(chart), "Fill the window with this chart (Enter on a chart)");
     {
       if (overlay) {
         item(menu, "Edit metrics…", chart.openPicker, "Add or remove metrics");
@@ -2759,9 +3229,63 @@ function setTools(chart) {
   menu.onclick = event => event.stopPropagation();
   wrap.append(more, menu);
   tools.append(wrap);
+  if (chart.big) tool("Close", () => $("big").close(), "Back to all charts (Esc)");
 }
 let menuCount = 0;
-function drawAll() { for (const chart of charts.values()) drawChart(chart); }
+function drawAll() {
+  for (const chart of charts.values()) drawChart(chart);
+  if (big) drawChart(big);
+  scheduleURL();
+}
+
+/* ---------- one chart over the whole window ---------- */
+let big = null;   // the expanded chart, separate from the one in the page
+function expandChart(from) {
+  hideTip(from);
+  const dialog = $("big"), body = el("div", "bigbody");
+  big = makeChart(from.def);
+  Object.assign(big, { big: true, from: from.key, full: from.full, list: [], runList: el("div", "biglist") });
+  setTools(big);
+  syncPick(big);
+  body.append(big.card, big.runList);
+  // Notices and the tooltip are drawn inside, since a dialog covers everything else.
+  dialog.replaceChildren(body, $("tip"), $("notice"));
+  dialog.setAttribute("aria-label", from.metric);
+  dialog.showModal();
+  drawChart(big);
+  big.canvas.focus({ preventScroll: true });
+}
+$("big").onclose = () => {
+  if (!big) return;
+  const from = charts.get(big.from);
+  hideTip(big);
+  closeMenu(false);
+  big = null;
+  document.body.append($("tip"), $("notice"));
+  $("big").replaceChildren();
+  from?.canvas.focus({ preventScroll: true });
+};
+$("big").oncancel = event => { if (closeMenu(true)) event.preventDefault(); };
+$("big").onclick = event => { if (event.target === $("big")) $("big").close(); };
+// Every line with its latest value, highest first. Pointing at one brings its line forward.
+function renderRunList(chart) {
+  const rows = chart.list.map(s => {
+    const ys = s.real ?? s.ys;
+    let i = ys.length - 1;
+    while (i >= 0 && !Number.isFinite(ys[i])) i--;
+    return { s, value: i < 0 ? null : ys[i] };
+  }).sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity) || 0);
+  const focused = [...chart.runList.querySelectorAll("button")].indexOf(document.activeElement);
+  chart.runList.replaceChildren(el("div", "head", "Latest value"));
+  for (const { s, value } of rows) {
+    const button = el("button");
+    button.append(keyFor(s), el("span", "label", s.label), el("span", "num", value === null ? "–" : fmt(value)));
+    button.onpointerenter = button.onfocus = () => { chart.near = s; drawChart(chart); };
+    button.onpointerleave = button.onblur = () => { chart.near = undefined; drawChart(chart); };
+    chart.runList.append(button);
+  }
+  if (focused >= 0) chart.runList.querySelectorAll("button")[focused]?.focus();
+}
 
 /* ---------- select mode ---------- */
 function setSelecting(on) {
@@ -2984,6 +3508,14 @@ function renderCharts() {
       line.append(document.createTextNode("Your layout changes are kept in this browser. "), reset, document.createTextNode(" · "), copy);
       content.append(line);
     }
+    if (big) {
+      const def = [...defs.values()].find(d => chartKey(d) === big.from);
+      if (!def) $("big").close();
+      else {
+        if (JSON.stringify(big.def) !== JSON.stringify(def)) { big.def = def; big.drawKey = null; }
+        setTools(big);
+      }
+    }
     for (const key of [...charts.keys()]) if (!keep.has(key)) { charts.delete(key); state.picked.delete(key); }
     updatePickbar();
   }
@@ -3096,6 +3628,8 @@ function flatten(value, prefix, out) {
   } else out[prefix] = typeof value === "string" ? value : JSON.stringify(value);
   return out;
 }
+// Flattened settings are text; this says which ones hold a number.
+const isNumber = text => text !== undefined && text.trim() !== "" && Number.isFinite(+text);
 function makeTable(title, headers, rows) {
   const content = $("content");
   content.append(el("h2", "", title));
@@ -3122,6 +3656,9 @@ const LOWER = new Set(["loss", "err", "error", "errors", "perplexity", "ppl", "w
 const HIGHER = new Set(["acc", "accuracy", "f1", "bleu", "rouge", "auc", "precision", "recall", "score", "reward", "return", "map", "iou", "dice", "em", "exact", "correct", "pass", "win", "success"]);
 function goalOf(metric) {
   for (const [, layout] of shownLayouts()) if (layout.goals[metric] === "min" || layout.goals[metric] === "max") return layout.goals[metric];
+  return guessGoal(metric);
+}
+function guessGoal(metric) {
   const words = metric.split("/").pop().toLowerCase().split(/[^a-z0-9]+/);
   if (words.some(w => LOWER.has(w))) return "min";
   if (words.some(w => HIGHER.has(w) || w.startsWith("acc"))) return "max";
@@ -3141,6 +3678,7 @@ function resultSummary(item, metric) {
   return { latest, best };
 }
 function renderTable() {
+  scheduleURL();
   const content = $("content");
   const list = selectedExperiments();
   if (!list.length) {
@@ -3207,7 +3745,9 @@ function renderTable() {
   // or eval metric that has a direction, else the first that has one.
   const ranked = columns.map((c, col) => ({ c, col })).filter(({ c }) => c.goal && c.part === (c.goal ? "best" : "latest"));
   const primary = ranked.find(({ c }) => /^(val|valid|validation|test|eval)[/_.]/i.test(c.metric)) ?? ranked[0];
-  const sort = state.sort.results ?? (primary ? { col: primary.col, dir: primary.c.goal === "max" ? -1 : 1, auto: true } : null);
+  // A sort is kept by the column's title, so a link to it works on another day.
+  const chosen = state.sort.results, chosenCol = chosen ? columns.findIndex(c => c.title === chosen.key) : -1;
+  const sort = chosen && (chosen.key === "" || chosenCol >= 0) ? { col: chosenCol, dir: chosen.dir } : (primary ? { col: primary.col, dir: primary.c.goal === "max" ? -1 : 1, auto: true } : null);
   if (sort && sort.col >= 0 && sort.col < columns.length) {
     rows.sort((a, b) => {
       const x = a.cells[sort.col].sort, y = b.cells[sort.col].sort;
@@ -3260,7 +3800,7 @@ function renderTable() {
   if (sortSelect.value === "") sortSelect.value = "-1";
   sortSelect.onchange = () => {
     const col = +sortSelect.value;
-    state.sort.results = { col, dir: columns[col]?.goal === "max" ? -1 : 1 };
+    state.sort.results = { key: columns[col]?.title ?? "", dir: columns[col]?.goal === "max" ? -1 : 1 };
     renderTable();
   };
   sortLabel.append(sortSelect);
@@ -3309,7 +3849,7 @@ function renderTable() {
     const button = el("button", "sort", fieldTitle(col) + (sorted ? (sort.dir > 0 ? " ▲" : " ▼") : ""));
     button.title = (column.goal ? (column.goal === "min" ? "Lower is better. " : "Higher is better. ") : "") + "Sort the runs by this.";
     button.dataset.focus = "rsort:" + col;
-    button.onclick = () => { state.sort.results = { col, dir: sorted ? -sort.dir : 1 }; renderTable(); };
+    button.onclick = () => { state.sort.results = { key: columns[col].title, dir: sorted ? -sort.dir : 1 }; renderTable(); };
     return button;
   };
   const runHead = r => {
@@ -3454,6 +3994,7 @@ function compareCells(a, b) {
 }
 // A row per run and a column per setting, with settings that differ first.
 function renderCompare(kind, title, rows, emptyText, after) {
+  scheduleURL();
   const content = $("content");
   const keys = [...new Set(rows.flatMap(row => Object.keys(row.config)))].filter(Boolean).sort();
   const varies = new Set(keys.filter(key => new Set(rows.map(row => row.config[key])).size > 1));
@@ -3575,7 +4116,7 @@ function hyperPlot() {
   const settings = [...new Set(configs.flatMap(c => Object.keys(c)))].filter(key => key && new Set(configs.map(c => c[key])).size > 1).sort();
   const metrics = [...new Set(selectedExperiments().flatMap(({ exp }) => [...exp.series.keys()]))].filter(m => !m.startsWith("system/")).sort();
   if (!settings.length || !metrics.length) return null;
-  const numeric = key => configs.every(c => c[key] === undefined || typeof c[key] === "number");
+  const numeric = key => configs.every(c => c[key] === undefined || isNumber(c[key]));
   if (!settings.includes(state.hyperX)) state.hyperX = settings.find(key => /(^|[/_.])(lr|learning_rate)$/i.test(key)) ?? settings.find(numeric) ?? settings[0];
   if (!metrics.includes(state.hyperY)) {
     const goals = metrics.filter(goalOf);
@@ -3584,7 +4125,7 @@ function hyperPlot() {
   const X = state.hyperX, Y = state.hyperY, goal = goalOf(Y);
   const points = items.map((item, i) => {
     const summary = resultSummary(item, Y);
-    return { item, x: configs[i][X], y: (goal ? summary?.best : summary?.latest)?.v };
+    return { item, x: numeric(X) && configs[i][X] !== undefined ? +configs[i][X] : configs[i][X], y: (goal ? summary?.best : summary?.latest)?.v };
   });
   return {
     signature: JSON.stringify([X, Y, settings, metrics, points.map(p => [p.item.id, p.item.slot, p.x, p.y])]),
@@ -3695,7 +4236,7 @@ function renderRun() {
   const states = list.map(({ exp }) => treeItem(exp)?.state ?? null);
   renderCompare("run", "How each run was made", rows,
     emptyHint("No run records yet. ALAG 0.2.0 and later record them when a run starts."), {
-      signature: JSON.stringify([states, list.map(({ exp }) => exp.runText)]),
+      signature: JSON.stringify([states, list.map(({ exp }) => [exp.runText, !!exp.output, exp.output?.cut, exp.files])]),
       draw(content) {
         list.forEach(({ exp, slot }, i) => {
           const card = el("section", "runcard");
@@ -3720,10 +4261,73 @@ function renderRun() {
             items.append(li);
           });
           if (items.children.length) card.append(items);
+          if (exp.files?.length) card.append(savedFiles(exp));
+          if (exp.output) card.append(consoleOutput(exp, states[i]));
           content.append(card);
         });
       },
     });
+  for (const { exp } of list) syncConsole(exp);
+}
+const fmtSize = bytes => bytes < 1000 ? bytes + " B" : bytes < 1e6 ? (bytes / 1e3).toFixed(1) + " kB" : bytes < 1e9 ? (bytes / 1e6).toFixed(1) + " MB" : (bytes / 1e9).toFixed(2) + " GB";
+const fileURL = (exp, path) => "/file?" + query(exp) + "&p=" + encodeURIComponent(path);
+function savedFiles(exp) {
+  const box = el("div", "files");
+  box.append(el("h4", "", "Files"));
+  const items = el("ul");
+  for (const { name, size } of exp.files) {
+    const li = el("li");
+    if (EXPORT) li.append(name);
+    else {
+      const link = el("a", "", name);
+      link.href = fileURL(exp, "files/" + name);
+      link.download = name.split("/").pop();
+      li.append(link);
+    }
+    li.append(el("span", "size", fmtSize(size)));
+    items.append(li);
+  }
+  box.append(items);
+  if (EXPORT) box.append(el("p", "", "The files themselves aren't in this export."));
+  return box;
+}
+// Open for a run that ended badly, since its last lines usually say why.
+function consoleOutput(exp, runState) {
+  const box = el("details", "console");
+  box.open = exp.consoleOpen ?? ["failed", "killed", "nan"].includes(runState?.name);
+  const pre = el("pre", "text");
+  pre.tabIndex = 0;
+  pre.setAttribute("role", "region");
+  pre.setAttribute("aria-label", "Console output of " + exp.id);
+  box.append(el("summary", "", "Console output"));
+  if (exp.output.cut) {
+    const note = el("p", "", "The last part of " + fmtSize(exp.output.size) + ". ");
+    if (!EXPORT) {
+      const all = el("a", "", "Open all of it");
+      all.href = fileURL(exp, "console.log");
+      all.target = "_blank";
+      all.rel = "noopener";
+      note.append(all);
+    }
+    box.append(note);
+  }
+  box.append(pre);
+  exp.consolePre = pre;
+  box.ontoggle = () => { exp.consoleOpen = box.open; syncConsole(exp); };
+  pre.onscroll = () => { if (box.open) exp.consoleTop = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8 ? null : pre.scrollTop; };
+  return box;
+}
+// New output goes into the same element, so a selection of runs or a scroll
+// position survives it. It follows the end unless scrolled up.
+function syncConsole(exp) {
+  const pre = exp.consolePre;
+  if (!pre?.isConnected || !exp.output) return;
+  if (pre.textContent !== exp.output.text) {
+    const node = pre.firstChild;
+    if (node && exp.output.text.startsWith(node.data)) node.appendData(exp.output.text.slice(node.data.length));
+    else pre.textContent = exp.output.text;
+  }
+  pre.scrollTop = exp.consoleTop ?? pre.scrollHeight;
 }
 
 /* ---------- samples ---------- */
@@ -4185,6 +4789,7 @@ function makeTrashButton(exp) {
 
 /* ---------- wiring ---------- */
 function render() {
+  scheduleURL();
   syncControls();
   renderHint();
   renderLegend();
@@ -4198,7 +4803,9 @@ function render() {
   else if (!$("content").contains(document.activeElement)) renderNotes();   // don't wipe text being typed
 }
 const tabButtons = [...document.querySelectorAll("#tabs button")];
-function openTab(button) {
+function openTab(button, back) {
+  if (big) $("big").close();
+  if (!back) writeURL();   // what the tab being left shows, for the back button
   state.tab = button.dataset.tab;
   state.version++;   // long runs show zoomed detail only on the Charts tab
   for (const other of tabButtons) {
@@ -4211,9 +4818,121 @@ function openTab(button) {
   $("content").replaceChildren();
   if (state.tab !== "charts") setSelecting(false);
   closeMenu(false);
+  setOptions(false);
+  button.scrollIntoView({ block: "nearest", inline: "nearest" });
+  if (!back) writeURL(true);
   render();
   poll();
 }
+/* ---------- the view in the address ----------
+   The tab, runs, zoom, sort and chart options are kept after the #, so reload,
+   the back button and a copied link show the same thing. Pins, sections and
+   overlays are each person's own and stay out of it. Runs are listed by slot,
+   which keeps their colors; a group is written once for the runs that follow. */
+const VIEW_DEFAULTS = { smooth: 0, x: "step", merge: "off" };
+function viewURL() {
+  const enc = text => encodeURIComponent(text).replace(/~/g, "%7E");
+  const slots = [];
+  for (const [id, slot] of state.selected) slots[slot] = id;
+  let last = null;
+  const runs = Array.from(slots, id => {
+    if (!id) return "";
+    const cut = id.indexOf("/"), group = id.slice(0, cut), name = enc(id.slice(cut + 1));
+    if (group === last) return name;
+    last = group;
+    return enc(group) + "/" + name;
+  }).join("~");
+  const parts = [["tab", state.tab], ["runs", runs]];
+  const add = (key, value) => { if (value !== null && value !== "" && value !== undefined && value !== VIEW_DEFAULTS[key]) parts.push([key, enc(value)]); };
+  add("smooth", state.smooth);
+  add("x", state.xaxis);
+  if (state.logy) add("logy", "1");
+  add("merge", state.merge);
+  add("color", state.colorBy);
+  if (state.zoom) add("zoom", state.zoom.map(v => +v.toPrecision(14)).join("_"));
+  add("find", state.chartFilter);
+  add("base", state.baseline);
+  const { results, hyper, run } = state.sort;
+  if (results) add("sort", (results.dir < 0 ? "-" : "+") + results.key);
+  if (hyper) add("hsort", (hyper.direction < 0 ? "-" : "+") + hyper.key);
+  if (run) add("rsort", (run.direction < 0 ? "-" : "+") + run.key);
+  return "#" + parts.map(([k, v]) => k + "=" + v).join("&");
+}
+let urlTimer = null;
+function scheduleURL() {
+  if (!urlTimer) urlTimer = setTimeout(writeURL, 300);
+}
+function writeURL(push) {
+  clearTimeout(urlTimer);
+  urlTimer = null;
+  const url = viewURL();
+  try {   // a page inside a notebook can't always change its address
+    if (push === true) history.pushState({ alag: state.tab }, "", url);
+    else if (url !== location.hash || !history.state?.alag) history.replaceState({ alag: state.tab }, "", url);
+  } catch {}
+}
+function readURL() {
+  const found = new Map(location.hash.slice(1).split("&").map(part => { const i = part.indexOf("="); return [part.slice(0, i), part.slice(i + 1)]; }));
+  if (!tabButtons.some(b => b.dataset.tab === found.get("tab"))) return null;
+  try {
+    const get = key => found.has(key) ? decodeURIComponent(found.get(key)) : null;
+    const view = { tab: get("tab"), x: get("x") ?? "step", merge: get("merge") ?? "off", logy: get("logy") === "1", color: get("color"), find: get("find") ?? "", base: get("base") };
+    view.smooth = Math.max(0, Math.min(0.99, Number(get("smooth")) || 0));
+    if (!/^(step|time|wall|m:.+)$/s.test(view.x)) view.x = "step";
+    if (!/^(off|seeds|key:.+)$/s.test(view.merge)) view.merge = "off";
+    const zoom = (get("zoom") ?? "").split("_").map(Number);
+    view.zoom = zoom.length === 2 && zoom.every(Number.isFinite) && zoom[0] < zoom[1] ? zoom : null;
+    const sort = key => get(key) === null ? null : { key: get(key).slice(1), dir: get(key)[0] === "-" ? -1 : 1 };
+    const field = s => s && { key: s.key, direction: s.dir };
+    view.sort = { results: sort("sort"), hyper: field(sort("hsort")), run: field(sort("rsort")) };
+    if (found.has("runs")) {
+      let group = null;
+      view.runs = [];
+      found.get("runs").split("~").forEach((part, slot) => {
+        if (!part) return;
+        const cut = part.indexOf("/");
+        if (cut >= 0) group = decodeURIComponent(part.slice(0, cut));
+        if (group !== null) view.runs.push([idOf(group, decodeURIComponent(part.slice(cut + 1))), slot]);
+      });
+    }
+    return view;
+  } catch { return null; }
+}
+let linkedRuns = null;   // runs named by a link just opened, until the list says which exist
+function applyView(view, ours) {
+  Object.assign(state, { smooth: view.smooth, xaxis: view.x, logy: view.logy, merge: view.merge, colorBy: view.color, zoom: view.zoom, chartFilter: view.find, baseline: view.base, sort: view.sort });
+  if (view.runs) {
+    state.selected = new Map(view.runs);
+    state.hadSaved = true;
+    linkedRuns = ours ? null : view.runs.map(([id]) => id);
+  }
+  if (!ours) state.view = null;   // a saved view would hide charts the link is about
+  $("smooth").value = state.smooth;
+  $("smoothval").textContent = state.smooth;
+  $("logy").checked = state.logy;
+  $("chartfilter").value = state.chartFilter;
+  state.version++;
+}
+function checkLinkedRuns() {
+  const known = new Set(state.tree.groups.flatMap(g => g.experiments.map(e => idOf(g.name, e.name))));
+  const gone = linkedRuns.filter(id => !known.has(id) || (isArchived(id) && !state.showArchived)), all = linkedRuns.length;
+  linkedRuns = null;
+  if (!gone.length) return;
+  for (const id of gone) state.selected.delete(id);
+  state.version++;
+  if (gone.length === all) { state.hadSaved = false; showNotice("The runs in this link aren't in these logs, so here are the newest ones."); }
+  else showNotice(gone.length + " of the " + all + " runs in this link " + (gone.length === 1 ? "is" : "are") + " archived or gone.");
+}
+addEventListener("popstate", event => {
+  const view = readURL();
+  if (!view) return;
+  // Going back changes the tab and leaves the rest as it is now; a link pasted
+  // into this page is followed in full.
+  if (!event.state?.alag) applyView(view, false);
+  openTab(tabButtons.find(b => b.dataset.tab === view.tab), true);
+  if (!event.state?.alag) refresh();
+  writeURL();
+});
 for (const button of tabButtons) {
   button.tabIndex = button.getAttribute("aria-selected") === "true" ? 0 : -1;
   button.onclick = () => openTab(button);
@@ -4228,7 +4947,13 @@ $("tabs").onkeydown = event => {
   next.focus();
   openTab(next);
 };
-$("filter").oninput = event => { state.filter = event.target.value; renderTree(); };
+$("filter").oninput = event => {
+  state.filter = event.target.value;
+  clearTimeout(searchTimer);
+  if (isSearch(state.filter)) searchTimer = setTimeout(runSearch, 200);
+  else runSearch();
+  renderTree();
+};
 const saveOptions = () => save("alag.options", { smooth: state.smooth, xaxis: state.xaxis, logy: state.logy, markers: state.markers, merge: state.merge });
 $("smooth").oninput = event => {
   state.smooth = +event.target.value;
@@ -4261,10 +4986,13 @@ $("chartfilter").oninput = event => {
   render();
 };
 addEventListener("keydown", event => {
-  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "");
+  const on = document.activeElement;
+  const typing = /^(TEXTAREA|SELECT)$/.test(on?.tagName ?? "") || (on?.tagName === "INPUT" && !/^(checkbox|range)$/.test(on.type));
   const plain = !typing && !event.ctrlKey && !event.metaKey && !event.altKey;
-  if (event.key === "/" && plain && !$("chartfilter").hidden && !$("chartfilter").disabled) { event.preventDefault(); $("chartfilter").focus(); }
+  if (event.key === "/" && plain && !$("chartfilter").hidden && !$("chartfilter").disabled) { event.preventDefault(); setOptions(true); $("chartfilter").focus(); }
   if (event.key === "f" && plain && !document.querySelector("dialog[open]")) { event.preventDefault(); setDrawer(true); $("filter").focus(); }
+  if (event.key === "?" && plain && !document.querySelector("dialog[open]")) { event.preventDefault(); $("help").showModal(); }
+  if (/^[1-8]$/.test(event.key) && plain && !document.querySelector("dialog[open]")) openTab(tabButtons[event.key - 1]);
   if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;   // dialogs close themselves
   if (closeMenu(true)) return;
   if (document.body.classList.contains("drawer")) { setDrawer(false); $("runsbtn").focus(); return; }
@@ -4277,6 +5005,25 @@ function setDrawer(open) {
   $("scrim").hidden = !open;
   $("runsbtn").setAttribute("aria-expanded", String(open));
 }
+// On a phone the chart controls fold into Options.
+function setOptions(open) {
+  document.body.classList.toggle("options", open);
+  $("optionsbtn").setAttribute("aria-expanded", String(open));
+}
+$("optionsbtn").onclick = () => setOptions(!document.body.classList.contains("options"));
+const fadeTabs = () => { const t = $("tabs"); t.classList.toggle("more", t.scrollLeft + t.clientWidth < t.scrollWidth - 4); };
+$("tabs").addEventListener("scroll", fadeTabs, { passive: true });
+$("treemetric").onchange = event => { state.treeMetric = event.target.value; save("alag.treeMetric", state.treeMetric); renderTree(); };
+$("treesort").onchange = event => { state.treeSort = event.target.value; save("alag.treeSort", state.treeSort); renderTree(); };
+$("colorby").onchange = event => {
+  state.colorBy = event.target.value || null;
+  save("alag.colorBy", state.colorBy);
+  state.version++;
+  for (const key of Object.keys(signatures)) signatures[key] = null;   // the tables show run colors too
+  render();
+  renderTree();
+};
+$("livebtn").onclick = () => { state.liveOnly = !state.liveOnly; renderTree(); };
 $("runsbtn").onclick = () => setDrawer(!document.body.classList.contains("drawer"));
 $("scrim").onclick = () => setDrawer(false);
 $("helpbtn").onclick = () => $("help").showModal();
@@ -4286,6 +5033,7 @@ $("closehelp").onclick = () => $("help").close();
 function syncControls() {
   for (const node of document.querySelectorAll("[data-tabs]")) node.hidden = !node.dataset.tabs.split(" ").includes(state.tab);
   $("reset").hidden = state.tab !== "charts" || !state.zoom;
+  $("optionsbtn").hidden = ![...$("options").children].some(node => !node.hidden);
   const none = !selectedExperiments().length;
   for (const id of ["smooth", "logy", "eventsbtn", "merge", "select", "chartfilter", "view"]) $(id).disabled = none;
   const count = state.selected.size;
@@ -4336,14 +5084,27 @@ $("select").onclick = () => setSelecting(!state.selecting);
 $("eventsbtn").onclick = () => toggleMenu($("eventsbtn"), $("eventsmenu"), renderEventsMenu);
 $("closediff").onclick = () => $("diff").close();
 $("reset").onclick = () => setZoom(null);
-addEventListener("resize", drawAll);
+addEventListener("resize", () => { drawAll(); renderLegend(); fadeTabs(); });
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { readTheme(); state.version++; renderTree(); render(); });
 
 $("smooth").value = state.smooth;
 $("smoothval").textContent = state.smooth;
 $("logy").checked = state.logy;
 readTheme();
+const linked = readURL();
+if (linked) {
+  applyView(linked, !!history.state?.alag);
+  if (linked.tab !== "charts") {
+    state.tab = linked.tab;
+    for (const button of tabButtons) {
+      button.setAttribute("aria-selected", button.dataset.tab === linked.tab);
+      button.tabIndex = button.dataset.tab === linked.tab ? 0 : -1;
+    }
+    $("content").setAttribute("aria-labelledby", "tab-" + linked.tab);
+  }
+}
 render();
+fadeTabs();
 poll();
 if (EXPORT) {
   $("exported").hidden = false;

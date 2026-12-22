@@ -9,6 +9,7 @@ alag status                      # every run under ./logs, newest first
 alag status logs/my-group        # one group, or one run, or several paths
 alag status 'logs/sweep/lr-*'    # patterns work too
 alag status --live               # only runs that are still running
+alag status --where 'val/acc > 0.9 and lr < 1e-3'   # only runs that match
 alag status --everywhere         # every logs folder ALAG has written to on this machine
 ```
 
@@ -18,7 +19,7 @@ cifar/lr-1e-3  running   step 2,410 of 3,000 · 4s ago · train/loss 0.143 · va
 cifar/lr-3e-4  finished  step 3,000 of 3,000 · 1h ago · train/loss 0.2319 · val/acc 0.8763
 ```
 
-Archived runs are left out; `--all` includes them.
+Archived runs are left out; `--all` includes them. `--where` takes the same [searches](viewing.md#searching-by-value) as the viewer.
 
 `--everywhere` works because the logger notes each logs folder it uses in a small file, `~/.local/share/alag/roots` (`%LOCALAPPDATA%\alag\roots` on Windows). Set `ALAG_NO_REGISTRY=1` to turn that off.
 

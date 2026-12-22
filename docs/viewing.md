@@ -23,7 +23,7 @@ ALAG is serving logs read-only. Open one of these links on another computer:
   http://10.8.0.4:6100/?token=6f1c...      (tailscale0)
 ```
 
-There's a link for each network the machine is on (Wi-Fi, Ethernet, a VPN), so pick the one the other computer shares. On Windows only one link is shown. Only these links work: the token in them is new each time.
+There's a link for each network the machine is on (Wi-Fi, Ethernet, a VPN), so pick the one the other computer shares. Only these links work: the token in them is new each time.
 
 On these links nothing in the logs folder can be changed: notes, tags, flags and trash are turned off. Pins, sections, hidden charts, overlays and views still work, because they're kept in the browser (see [below](#sections-pins-hidden-charts-and-views)).
 
@@ -38,13 +38,37 @@ ssh -L 6100:localhost:6100 my-server
 
 ## Comparing runs
 
-A panel on the left lists your groups and the experiments inside them. Select experiments to compare them: each metric gets one chart, with a line for every selected experiment. The filter box searches names, tags and notes. **Alt**-click a run to show it alone, and **Shift**-click to select every run from the last one you clicked. On a phone the list opens from the **Runs** button.
+A panel on the left lists your groups and the experiments inside them. Select experiments to compare them: each metric gets one chart, with a line for every selected experiment. The filter box searches names, tags and notes. When something is training, a **Live** button beside it shows only the runs that are training or stalled, with their step and ETA. **Alt**-click a run to show it alone, and **Shift**-click to select every run from the last one you clicked. On a phone the list opens from the **Runs** button.
+
+### Searching by value
+
+The filter box also takes conditions on metrics, settings and the run itself:
+
+```
+val/acc > 0.9 and lr < 1e-3
+state = failed or tag = baseline
+optimizer.name = adamw and not note ~ warmup
+```
+
+- Compare with `<`, `<=`, `>`, `>=`, `=`, `!=` and `~` (contains). Combine with `and`, `or`, `not` and brackets.
+- A **metric** counts as its best value, or its latest when ALAG can't tell which way is better. Put `last:`, `min:` or `max:` in front to choose, as in `last:val/loss < 0.5`.
+- A **setting** goes by its full name, such as `optimizer.lr`, or its last part when only one setting ends that way.
+- `state`, `step`, `name`, `group`, `tag` and `note` are about the run.
+- Put quotes around anything with spaces or `=` in it: `name ~ "lr=0.1"`.
+
+`alag status --where '…'` and `alag.find(path, "…")` take the same searches. An exported file has no server to ask, so there the box only filters by name, tag and note.
 
 The page opens on the newest run's group. A group of more than 8 runs opens on its newest run, with a button to show the rest.
 
-Each run shows its [state](watching.md): **live**, **done**, **stalled**, **NaN**, **log error**, **killed** or **failed**. Hover over a run's name for details, such as its step and ETA.
+Beside each run is one metric: its best value (or its latest, when ALAG can't tell which way is better) and a small curve. It starts with the main metric, and three menus above the list change what you see:
 
-Runs 1 to 4 are drawn as solid lines and runs 5 to 8 as dashed ones, so lines can be told apart by more than color.
+- **Show** picks the metric, or none.
+- **Sort** orders each group's runs by name, by that value with the best first, or newest first.
+- **Color** gives each run its own color, or colors runs by a setting such as `lr`. Numbers go along one hue from small to large, so a trend across a sweep shows; text settings such as the optimizer get a color each. The line above the charts says which color is which.
+
+A run that isn't going normally shows its [state](watching.md): **live**, **stalled**, **NaN**, **log error**, **killed** or **failed**. A finished run shows none. Hover over a run's name for details, such as its step and ETA.
+
+Runs 1 to 4 are drawn as solid lines and runs 5 to 8 as dashed ones, so lines can be told apart by more than color. The colors within each four are picked to stay apart for red-green and blue-yellow color blindness.
 
 Above the charts (the bar only shows what applies to the open tab):
 
@@ -57,17 +81,29 @@ Above the charts (the bar only shows what applies to the open tab):
 - Charts marked **median and spread** are [histograms](logging.md#histograms): each run's median, with bands for the middle 68% and 96% when three or fewer runs are shown.
 - **View** opens a saved view, and **Select** selects charts to pin, hide, overlay or save as a view.
 
-These settings are remembered in your browser.
+These settings are remembered in your browser. On a phone they open from the **Options** button.
 
-Drag across a chart to zoom in. Double-click or press **Reset zoom** to zoom out. Hover to read every run's value at that point, or click a chart and use the arrow keys, which a screen reader reads out. **Home** and **End** jump to the ends.
+With many runs selected, the line of run names above the charts shows as many as fit; **+N more** opens the rest.
 
-Each chart has **Pin** and **Hide** buttons. The **⋯** button holds the rest: **Move to section**, **Flag a target**, **Overlay other metrics** (or **Edit metrics**, **Normalize** and **Delete overlay** on an overlay) and the downloads.
+Drag across a chart to zoom in. Double-click or press **Reset zoom** to zoom out. Hover to read every run's value at that point, highest first, with the line nearest the pointer brought forward. With more than 10 runs the tooltip lists the five highest, the five lowest and the nearest. Every other chart marks the same position. You can also click a chart and use the arrow keys, which a screen reader reads out; **Home** and **End** jump to the ends.
+
+Each chart has **Pin** and **Hide** buttons. The **⋯** button holds the rest: **Expand**, **Move to section**, **Flag a target**, **Overlay other metrics** (or **Edit metrics**, **Normalize** and **Delete overlay** on an overlay) and the downloads.
+
+**Expand**, or **Enter** on a chart, fills the window with it, beside a list of its runs by latest value. Point at a run in the list to bring its line forward. Esc goes back.
 
 When one line runs far above or below the others, like a run that diverged, the chart is scaled to the rest so they don't flatten. A small arrow marks where the line leaves the chart, and a note under the title names it, with **Show all** and **Use Log Y**. A line that is apart from the others from the start, such as a higher learning rate, is drawn in full.
 
 A run that failed, was killed or hit NaN ends with a cross at its last value, and the tooltip says where it ended.
 
-Press **Help** at the top of the run list for the keyboard shortcuts.
+Press `?`, or **Help** at the top of the run list, for the keyboard shortcuts. `1` to `8` open the tabs.
+
+## Linking to what you see
+
+The address in your browser keeps the open tab, the selected runs and their colors, the zoom, smoothing, axes, merging, chart filter, baseline and table sorting. So reloading the page keeps your place, the back button returns to the tab before, and copying the address gives someone else the same view.
+
+Pins, sections, hidden charts, overlays and saved views aren't part of the link, since those are [each person's own](#your-layout-and-the-codes-layout). Opening a link doesn't change your saved settings until you change something yourself. If some of its runs have been archived or moved, a notice says how many.
+
+An address starting with `localhost` only opens on your own computer. To send one to someone else, use a [shared address](#from-another-computer).
 
 ## Tabs
 
@@ -77,7 +113,7 @@ Press **Help** at the top of the run list for the keyboard shortcuts.
 - **Events**: every event, text line and checkpoint, newest first, with its clock time.
 - **Results**: the best and latest value of each metric beside the settings that differ (see below).
 - **Hyperparameters**: each setting in the runs' `config`. Settings that differ come first, in bold. Click a setting to sort the runs by it, or tick **Only what differs** to hide the rest; the values every run shares are then listed in a fold-out under the table. Under it, **Setting against result** plots one setting against one metric, a point per run, such as `lr` against the best `val/loss`. Numbers that span 20 times or more, like learning rates, get a log scale; text settings such as the optimizer are spread out as categories.
-- **Run**: how each run was made, compared the same way, with each session, its traceback if it failed, and its uncommitted changes. It starts with **Only what differs** ticked.
+- **Run**: how each run was made, compared the same way, with each session, its traceback if it failed, its uncommitted changes, its saved files, and its console output, which follows along while the run is going and is open already for a run that ended badly. It starts with **Only what differs** ticked.
 - **Notes**: edit each run's tags and note, archive the run, or move it to trash.
 
 ### Table layouts

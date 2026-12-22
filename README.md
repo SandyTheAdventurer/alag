@@ -39,8 +39,8 @@ from alag import SummaryWriter    # was: from torch.utils.tensorboard import Sum
 
 ## Why ALAG
 
-- **Comparing runs is the point.** Every metric gets one chart with a line per run. Merge seeds into a mean with a band, plot a setting against a result, and rank runs in a results table against a baseline.
-- **It knows how each run is doing.** Running, stalled, NaN, killed, failed or finished, with an ETA. `alag watch` waits for a run and tells your shell how it ended.
+- **Comparing runs is the point.** Every metric gets one chart with a line per run. Merge seeds into a mean with a band, plot a setting against a result, and rank runs in a results table against a baseline. Find the ones you want with `val/acc > 0.9 and lr < 1e-3`.
+- **It knows how each run is doing.** Running, stalled, NaN, killed, failed or finished, with an ETA. `notify="https://ntfy.sh/my-topic"` messages your phone when it ends or needs you.
 - **It stays out of your training loop.** `log()` puts values on a queue and returns, in about 15 µs even for GPU tensors. A background thread does the writing.
 - **Your data stays yours.** Runs are folders of CSV and JSON. Read them with pandas, `grep`, or `alag.load`.
 - **Big runs stay fast.** A run of 5 million values opens in about 1.5 seconds on a laptop, and zooming in fetches the detail.
@@ -58,6 +58,7 @@ from alag import SummaryWriter    # was: from torch.utils.tensorboard import Sum
 | Jupyter, VS Code or Colab | `alag.show()` puts the viewer in the notebook |
 | Several GPUs | nothing: only rank 0 logs |
 | pandas | `alag.load("logs/my-group")` gives a DataFrame |
+| Checkpoints | `alag.best("logs/my-group", "val/loss").checkpoint` is the one to load |
 
 See [Frameworks and notebooks](https://sandytheadventurer.github.io/alag/integrations/).
 
@@ -70,11 +71,12 @@ logger.log_image("confusion-matrix", fig)                       # files, figures
 logger.log_sample("answers", question, output, expected=gold)   # text, wrong line marked
 logger.event("start of decay")                                  # a line on every chart
 logger.checkpoint("ckpt/step-1000.pt", val_loss=0.41)
+logger.save_file("predictions.csv")                             # any file, kept with the run
 logger.flag("val/loss", below=0.5, by_step=1000)                # a target to reach
 logger.overlay("loss", "train/loss", "val/loss")                # two metrics, one chart
 ```
 
-Each run also records how it was made: the command line, git commit and uncommitted changes, machine, GPUs and library versions. Turn on `system_metrics=True` for CPU, RAM and GPU use. See [Logging](https://sandytheadventurer.github.io/alag/logging/).
+Each run also records how it was made: the command line, git commit and uncommitted changes, machine, GPUs, library versions, and everything it printed. Turn on `system_metrics=True` for CPU, RAM, disk and GPU use. See [Logging](https://sandytheadventurer.github.io/alag/logging/).
 
 ## The viewer
 
@@ -84,7 +86,7 @@ Each run also records how it was made: the command line, git commit and uncommit
 - **Samples**: each run's text outputs side by side, with the first wrong line marked.
 - **Results**: best and latest values per run, ranked, against a baseline.
 - **Hyperparameters**: the settings that differ, and a plot of any setting against any result.
-- **Run**: the command, commit, machine and packages behind each run.
+- **Run**: the command, commit, machine and packages behind each run, with its console output and saved files.
 - **Notes**: notes, tags, archiving and trash.
 
 Every chart exports to SVG, PNG, PDF, CSV or a pgfplots figure for LaTeX. See [Viewing](https://sandytheadventurer.github.io/alag/viewing/).
@@ -131,6 +133,8 @@ logs/
         ├── samples.jsonl     # text samples
         ├── events.jsonl      # events, text lines and checkpoints
         ├── meta.json         # tags and note
+        ├── console.log       # what the script printed
+        ├── files/            # files saved with save_file
         └── images/           # logged images
 ```
 

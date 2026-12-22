@@ -118,6 +118,26 @@ logger.checkpoint("checkpoints/step-4000.pt", val_loss=0.41)
 
 Events and checkpoints show as markers on the charts, and everything, including text lines, is listed in the **Events** tab with its time and step. Starting, resuming, finishing and failing are recorded as events too.
 
+## Files
+
+`logger.save_file` copies any file into the run, such as a config, a plot or the predictions:
+
+```python
+logger.save_file("predictions.csv")
+logger.save_file("out/report.html", name="eval/report.html")
+```
+
+Files are kept in the run's `files/` folder and can be downloaded from the **Run** tab. Saving the same name again replaces it. The copy is made on the spot, so for a big checkpoint use `logger.checkpoint`, which only records where the file is.
+
+## Console output
+
+What your script prints is saved in the run's `console.log`, including the traceback if it crashes, and shown in the **Run** tab. Progress bars are saved as they end up, not once per redraw. Pass `console=False` to turn this off.
+
+It covers everything Python writes to `sys.stdout` and `sys.stderr` from when the logger is made until it closes. Output from C libraries and other programs you start isn't included. At most 20 MB is saved each time the run is started or resumed.
+
+!!! warning
+    If your script prints a password or a token, it's in `console.log` too, and in [exports and share links](sharing.md).
+
 ## Tags and notes
 
 ```python
@@ -174,7 +194,7 @@ pip install 'alag[system]'
 logger = ALAG(group="my-group", experiment="my-experiment", system_metrics=True)
 ```
 
-Every 10 seconds, a background thread logs CPU use, system RAM, your process's RAM (`system/process_ram_gb`), and the RAM of your process together with its child processes, such as DataLoader workers (`system/process_tree_ram_gb`). On Linux, memory the processes share is counted once. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
+Every 10 seconds, a background thread logs CPU use, system RAM, how full the disk holding the logs is (`system/disk_used_percent`), how fast the machine reads and writes its disks (`system/disk_read_mb_s`, `system/disk_write_mb_s`), your process's RAM (`system/process_ram_gb`), and the RAM of your process together with its child processes, such as DataLoader workers (`system/process_tree_ram_gb`). On Linux, memory the processes share is counted once. If `nvidia-smi` is available, it also logs utilization, memory, temperature and power for each GPU. GPU memory is the total in use on that card, including other programs.
 
 Whether or not system metrics are on, the run's highest RAM use is saved in `status.json` and the run record when it ends. A run that's killed after coming close to the machine's RAM is described as "likely out of memory".
 

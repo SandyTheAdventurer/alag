@@ -25,4 +25,4 @@ You can still select experiments, zoom, smooth, merge runs, open views, export c
 Archived runs are left out; `--include-archived` puts them in. Runs over 16 MB keep 20,000 points per metric, the lowest and highest of each stretch so spikes stay, and `alag` prints which runs were thinned. `--full` keeps every row.
 
 !!! warning "The file holds everything"
-    The file contains everything in the log folder, including every group, config, note and image. To share only part of it, export a folder with just those groups. Runs with many images can make the file large.
+    The file contains everything in the log folder, including every group, config, note, image and uncommitted change, and the last 64 kB of each run's console output. Check that your scripts don't print passwords or tokens. [Saved files](logging.md#files) are listed, not included. To share only part of it, export a folder with just those groups. Runs with many images can make the file large.

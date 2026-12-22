@@ -18,6 +18,8 @@ logs/
         ├── run.json       # how the run was made, one entry per session
         ├── git-1.diff     # uncommitted changes when session 1 started
         ├── meta.json      # tags, note, and when it was archived
+        ├── console.log    # what the script printed
+        ├── files/         # files saved with save_file
         └── images/        # logged images, as <name>/<step>.png
 ```
 
